@@ -1,0 +1,32 @@
+# IDE and local workspace files
+.idea/
+*.iml
+.vscode/
+
+# Maven / Java build outputs and locally cached dependencies
+target/
+**/target/
+bin/
+**/bin/
+.m2repo/
+*.class
+*.jar
+*.war
+*.ear
+
+# Logs and temporary files
+logs/
+**/logs/
+*.log
+*.tmp
+*.temp
+
+# Database dumps, scripts, and data exports
+sql/
+**/*.sql
+**/*.dmp
+**/*.dump
+
+# OS-generated files
+.DS_Store
+Thumbs.db
