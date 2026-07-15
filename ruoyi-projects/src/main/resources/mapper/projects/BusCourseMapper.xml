@@ -1,0 +1,1228 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusCourseMapper">
+
+    <resultMap type="BusCourse" id="BusCourseResult">
+        <id property="courseId" column="course_id" />
+        <result property="courseName" column="course_name" />
+        <result property="teacherId" column="teacher_id" />
+        <result property="teacherName" column="teacher_name" />
+        <result property="classId" column="class_id" />
+        <result property="className" column="class_name" />
+        <result property="roomId" column="room_id" />
+        <result property="roomName" column="room_name" />
+        <result property="teachMode" column="teach_mode" />
+        <result property="startTime" column="start_time" />
+        <result property="endTime" column="end_time" />
+        <result property="status" column="status" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <resultMap type="BusCourseGroupRoom" id="BusCourseGroupRoomResult">
+        <id property="courseGroupRoomId" column="course_group_room_id" />
+        <result property="courseId" column="course_id" />
+        <result property="groupId" column="group_id" />
+        <result property="groupCode" column="group_code" />
+        <result property="groupName" column="group_name" />
+        <result property="roomId" column="room_id" />
+        <result property="roomName" column="room_name" />
+        <result property="teacherId" column="teacher_id" />
+        <result property="teacherName" column="teacher_name" />
+    </resultMap>
+
+    <sql id="externalTeacherNameExpr">
+        case
+            when c.remark like '%externalTeachers=%'
+            then replace(split_part(split_part(c.remark, 'externalTeachers=', 2), ', courseIntro=', 1), '|', ' / ')
+            else t.teacher_name
+        end
+    </sql>
+
+    <sql id="selectBusCourseVo">
+        select
+            c.course_id,
+            c.course_name,
+            c.teacher_id,
+            <include refid="externalTeacherNameExpr" /> as teacher_name,
+            c.class_id,
+            bc.class_name,
+            c.room_id,
+            r.room_name,
+            c.teach_mode,
+            c.start_time,
+            c.end_time,
+            c.status,
+            c.dept_id,
+            c.create_by,
+            c.create_time,
+            c.update_by,
+            c.update_time,
+            c.remark
+        from bus_course c
+            left join bus_teacher t on c.teacher_id = t.teacher_id
+            left join bus_class bc on c.class_id = bc.class_id
+            left join bus_room r on c.room_id = r.room_id
+    </sql>
+
+    <select id="selectBusCourseList" parameterType="BusCourse" resultMap="BusCourseResult">
+        <include refid="selectBusCourseVo" />
+        <where>
+            <if test="courseName != null and courseName != ''">and c.course_name like '%' || #{courseName} || '%'</if>
+            <if test="teacherId != null">and c.teacher_id = #{teacherId}</if>
+            <if test="teacherName != null and teacherName != ''">
+                and (
+                    <include refid="externalTeacherNameExpr" />
+                ) like '%' || #{teacherName} || '%'
+            </if>
+            <if test="classId != null">and c.class_id = #{classId}</if>
+            <if test="roomId != null">
+                and (
+                    c.room_id = #{roomId}
+                    or exists (
+                        select 1
+                        from bus_course_group_room cgr_filter
+                        where cgr_filter.course_id = c.course_id
+                          and cgr_filter.room_id = #{roomId}
+                    )
+                )
+            </if>
+            <if test="roomName != null and roomName != ''">and r.room_name like '%' || #{roomName} || '%'</if>
+            <if test="status != null and status != ''">and c.status = #{status}</if>
+            <if test="courseDateStart != null">and c.start_time &gt;= #{courseDateStart}</if>
+            <if test="courseDateEnd != null">and c.start_time &lt; #{courseDateEnd}</if>
+            ${params.dataScope}
+        </where>
+        order by c.start_time desc, c.course_id desc
+    </select>
+
+    <select id="selectBusCourseByCourseId" parameterType="Long" resultMap="BusCourseResult">
+        <include refid="selectBusCourseVo" />
+        where c.course_id = #{courseId}
+    </select>
+
+    <select id="selectCourseGroupRooms" parameterType="Long" resultMap="BusCourseGroupRoomResult">
+        select
+            cgr.course_group_room_id,
+            cgr.course_id,
+            cgr.group_id,
+            g.group_code,
+            g.group_name,
+            cgr.room_id,
+            r.room_name,
+            cgr.teacher_id,
+            t.teacher_name
+        from bus_course_group_room cgr
+            left join bus_class_group g on g.group_id = cgr.group_id
+            left join bus_room r on r.room_id = cgr.room_id
+            left join bus_teacher t on t.teacher_id = cgr.teacher_id
+        where cgr.course_id = #{courseId}
+        order by g.group_code nulls last, cgr.course_group_room_id
+    </select>
+
+    <select id="selectExternalCourseByIdentity" resultMap="BusCourseResult">
+        <include refid="selectBusCourseVo" />
+        where c.class_id = #{classId}
+          and c.room_id = #{roomId}
+          and c.course_name = #{courseName}
+          and c.start_time = #{startTime}
+          and c.end_time = #{endTime}
+          and c.remark like '%externalCourseId=%'
+        order by c.course_id
+        limit 1
+    </select>
+
+    <insert id="insertBusCourse" parameterType="BusCourse" useGeneratedKeys="true" keyProperty="courseId">
+        insert into bus_course
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="courseId != null">course_id,</if>
+            course_name,
+            <if test="teacherId != null">teacher_id,</if>
+            <if test="classId != null">class_id,</if>
+            <if test="roomId != null">room_id,</if>
+            <if test="teachMode != null">teach_mode,</if>
+            <if test="startTime != null">start_time,</if>
+            <if test="endTime != null">end_time,</if>
+            <if test="status != null">status,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="courseId != null">#{courseId},</if>
+            #{courseName},
+            <if test="teacherId != null">#{teacherId},</if>
+            <if test="classId != null">#{classId},</if>
+            <if test="roomId != null">#{roomId},</if>
+            <if test="teachMode != null">#{teachMode},</if>
+            <if test="startTime != null">#{startTime},</if>
+            <if test="endTime != null">#{endTime},</if>
+            <if test="status != null">#{status},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusCourse" parameterType="BusCourse">
+        update bus_course
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="courseName != null and courseName != ''">course_name = #{courseName},</if>
+            <if test="teacherId != null">teacher_id = #{teacherId},</if>
+            <if test="classId != null">class_id = #{classId},</if>
+            <if test="roomId != null">room_id = #{roomId},</if>
+            <if test="teachMode != null">teach_mode = #{teachMode},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where course_id = #{courseId}
+    </update>
+
+    <delete id="deleteBusCourseByCourseId" parameterType="Long">
+        delete from bus_course where course_id = #{courseId}
+    </delete>
+
+    <delete id="deleteCourseGroupRoomsByCourseId" parameterType="Long">
+        delete from bus_course_group_room where course_id = #{courseId}
+    </delete>
+
+    <insert id="insertCourseGroupRooms">
+        insert into bus_course_group_room (
+            course_id,
+            group_id,
+            room_id,
+            teacher_id,
+            create_by,
+            create_time,
+            remark
+        )
+        values
+        <foreach collection="rooms" item="item" separator=",">
+            (
+                #{item.courseId},
+                #{item.groupId},
+                #{item.roomId},
+                #{item.teacherId},
+                'system',
+                current_timestamp,
+                'auto sync from course config'
+            )
+        </foreach>
+    </insert>
+
+    <delete id="deleteBusCourseByCourseIds" parameterType="Long">
+        delete from bus_course where course_id in
+        <foreach item="courseId" collection="array" open="(" separator="," close=")">
+            #{courseId}
+        </foreach>
+    </delete>
+
+    <select id="selectRoomOptions" resultType="java.util.Map">
+        select room_id as "roomId", room_name as "roomName", room_code as "roomCode"
+        from bus_room
+        where (#{deptId,jdbcType=BIGINT} is null or dept_id = #{deptId,jdbcType=BIGINT})
+        order by room_code, room_name
+    </select>
+
+    <select id="selectTeacherOptions" resultType="java.util.Map">
+        select teacher_id as "teacherId", teacher_name as "teacherName"
+        from bus_teacher
+        where (#{deptId,jdbcType=BIGINT} is null or dept_id = #{deptId,jdbcType=BIGINT})
+        order by teacher_name
+    </select>
+
+    <select id="selectClassOptions" resultType="java.util.Map">
+        select class_id as "classId", class_name as "className"
+        from bus_class
+        where (#{deptId,jdbcType=BIGINT} is null or dept_id = #{deptId,jdbcType=BIGINT})
+        order by start_date desc nulls last, class_id desc
+    </select>
+
+    <select id="selectStudentsByClassId" resultType="java.util.Map">
+        select
+            s.student_id as "studentId",
+            s.student_name as "studentName",
+            g.group_id as "groupId",
+            g.group_code as "groupCode",
+            g.group_name as "groupName"
+        from bus_student s
+            left join bus_class_group g on g.group_id = s.group_id
+        where s.class_id = #{classId}
+          and (#{deptId,jdbcType=BIGINT} is null or s.dept_id = #{deptId,jdbcType=BIGINT})
+          and (
+              #{startTime,jdbcType=TIMESTAMP} is null
+              or #{endTime,jdbcType=TIMESTAMP} is null
+              or not exists (
+                  select 1
+                  from bus_course_student cs_busy
+                      join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+                  where cs_busy.student_id = s.student_id
+                    and c_busy.status = '1'
+                    and c_busy.course_id != #{excludeCourseId,jdbcType=BIGINT}
+                    and c_busy.start_time &lt; #{endTime,jdbcType=TIMESTAMP}
+                    and c_busy.end_time &gt; #{startTime,jdbcType=TIMESTAMP}
+              )
+          )
+        order by g.group_code nulls last, s.student_id
+    </select>
+
+    <select id="selectBusyStudentsByClassId" resultType="java.util.Map">
+        select distinct
+            s.student_id as "studentId",
+            s.student_name as "studentName",
+            g.group_id as "groupId",
+            g.group_code as "groupCode",
+            g.group_name as "groupName",
+            c_busy.course_id as "courseId",
+            c_busy.course_name as "courseName",
+            c_busy.start_time as "startTime",
+            c_busy.end_time as "endTime"
+        from bus_student s
+            left join bus_class_group g on g.group_id = s.group_id
+            join bus_course_student cs_busy on cs_busy.student_id = s.student_id
+            join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+        where s.class_id = #{classId}
+          and (#{deptId,jdbcType=BIGINT} is null or s.dept_id = #{deptId,jdbcType=BIGINT})
+          and #{startTime,jdbcType=TIMESTAMP} is not null
+          and #{endTime,jdbcType=TIMESTAMP} is not null
+          and c_busy.status = '1'
+          and c_busy.course_id != #{excludeCourseId,jdbcType=BIGINT}
+          and c_busy.start_time &lt; #{endTime,jdbcType=TIMESTAMP}
+          and c_busy.end_time &gt; #{startTime,jdbcType=TIMESTAMP}
+        order by g.group_code nulls last, s.student_id
+    </select>
+
+    <select id="selectBoundStudentsByCourseId" resultType="java.util.Map">
+        select
+            s.student_id as "studentId",
+            s.student_name as "studentName",
+            g.group_id as "groupId",
+            g.group_code as "groupCode",
+            g.group_name as "groupName",
+            cs.room_id as "roomId",
+            cs.teacher_id as "teacherId",
+            cs.teacher_name as "teacherName"
+        from bus_course_student cs
+            join bus_student s on s.student_id = cs.student_id
+            left join bus_class_group g on g.group_id = s.group_id
+        where cs.course_id = #{courseId}
+        order by g.group_code nulls last, s.student_id
+    </select>
+
+    <select id="selectCourseStudentIds" resultType="Long">
+        select student_id from bus_course_student where course_id = #{courseId}
+    </select>
+
+    <select id="selectConflictingStudents" resultType="java.util.Map">
+        select distinct
+            s.student_id as "studentId",
+            s.student_name as "studentName",
+            c_busy.course_id as "courseId",
+            c_busy.course_name as "courseName",
+            c_busy.start_time as "startTime",
+            c_busy.end_time as "endTime"
+        from bus_course c
+            join bus_student s on s.student_id in
+            <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+                #{studentId}
+            </foreach>
+            join bus_course_student cs_busy on cs_busy.student_id = s.student_id
+            join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+        where c.course_id = #{courseId}
+          and c.status = '1'
+          and c_busy.status = '1'
+          and c_busy.course_id != c.course_id
+          and c_busy.start_time &lt; c.end_time
+          and c_busy.end_time &gt; c.start_time
+        order by s.student_id
+    </select>
+
+    <select id="selectGroupOptionsByClassId" parameterType="Long" resultType="java.util.Map">
+        select
+            g.group_id as "groupId",
+            g.group_code as "groupCode",
+            g.group_name as "groupName",
+            count(s.student_id) as "studentCount"
+        from bus_class_group g
+            left join bus_student s on s.group_id = g.group_id
+                and (#{deptId,jdbcType=BIGINT} is null or s.dept_id = #{deptId,jdbcType=BIGINT})
+        where g.class_id = #{classId}
+          and (#{deptId,jdbcType=BIGINT} is null or g.dept_id = #{deptId,jdbcType=BIGINT})
+        group by g.group_id, g.group_code, g.group_name, g.sort_no
+        order by g.sort_no nulls last, g.group_code
+    </select>
+
+    <select id="selectStudentIdsByClassAndGroupId" resultType="Long">
+        select s.student_id
+        from bus_student s
+        where s.class_id = #{classId}
+          and s.group_id = #{groupId}
+        order by s.student_id
+    </select>
+
+    <delete id="deleteCourseStudentsByCourseId" parameterType="Long">
+        delete from bus_course_student where course_id = #{courseId}
+    </delete>
+
+    <insert id="insertCourseStudentsByClass">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            #{courseId} * 1000 + ranked.rn,
+            #{courseId},
+            ranked.student_id,
+            c.room_id,
+            ranked.group_code,
+            ranked.group_name,
+            coalesce(ranked.seat_row, ((ranked.rn - 1) / coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_col, ((ranked.rn - 1) % coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_number, cast(ranked.rn as varchar)),
+            '0',
+            'system',
+            current_timestamp,
+            'auto bind by class'
+        from (
+            select
+                s.student_id,
+                g.group_code,
+                g.group_name,
+                s.seat_row,
+                s.seat_col,
+                s.seat_number,
+                row_number() over(order by s.student_id) as rn
+            from bus_student s
+                left join bus_class_group g on g.group_id = s.group_id
+            where s.class_id = #{classId}
+              and not exists (
+                  select 1
+                  from bus_course_student cs_busy
+                      join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+                      join bus_course c_current on c_current.course_id = #{courseId}
+                  where cs_busy.student_id = s.student_id
+                    and c_busy.status = '1'
+                    and c_current.status = '1'
+                    and c_busy.course_id != c_current.course_id
+                    and c_busy.start_time &lt; c_current.end_time
+                    and c_busy.end_time &gt; c_current.start_time
+              )
+        ) ranked
+            join bus_course c on c.course_id = #{courseId}
+            left join bus_room r on r.room_id = c.room_id
+        where coalesce(r.seat_layout_type, 'STANDARD') = 'NONE'
+           or (
+            ranked.seat_row is not null
+            and ranked.seat_col is not null
+        ) or ranked.rn &lt;= coalesce(nullif(r.seat_rows, 0), 6) * coalesce(nullif(r.seat_columns, 0), 8)
+    </insert>
+
+    <insert id="insertCourseStudentsByIds">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            #{courseId} * 1000 + ranked.rn,
+            #{courseId},
+            ranked.student_id,
+            c.room_id,
+            ranked.group_code,
+            ranked.group_name,
+            coalesce(ranked.seat_row, ((ranked.rn - 1) / coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_col, ((ranked.rn - 1) % coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_number, cast(ranked.rn as varchar)),
+            '0',
+            'system',
+            current_timestamp,
+            'manual bind students'
+        from (
+            select
+                s.student_id,
+                g.group_code,
+                g.group_name,
+                s.seat_row,
+                s.seat_col,
+                s.seat_number,
+                row_number() over(order by s.student_id) as rn
+            from bus_student s
+                left join bus_class_group g on g.group_id = s.group_id
+            where s.student_id in
+            <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+                #{studentId}
+            </foreach>
+              and not exists (
+                  select 1
+                  from bus_course_student cs_busy
+                      join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+                      join bus_course c_current on c_current.course_id = #{courseId}
+                  where cs_busy.student_id = s.student_id
+                    and c_busy.status = '1'
+                    and c_current.status = '1'
+                    and c_busy.course_id != c_current.course_id
+                    and c_busy.start_time &lt; c_current.end_time
+                    and c_busy.end_time &gt; c_current.start_time
+              )
+        ) ranked
+            join bus_course c on c.course_id = #{courseId}
+            left join bus_room r on r.room_id = c.room_id
+        where coalesce(r.seat_layout_type, 'STANDARD') = 'NONE'
+           or (
+            ranked.seat_row is not null
+            and ranked.seat_col is not null
+        ) or ranked.rn &lt;= coalesce(nullif(r.seat_rows, 0), 6) * coalesce(nullif(r.seat_columns, 0), 8)
+    </insert>
+
+    <insert id="insertCourseStudentsByGroupRoom">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            teacher_id,
+            teacher_name,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            coalesce((select max(course_student_id) from bus_course_student), 0) + ranked.rn,
+            #{courseId},
+            ranked.student_id,
+            #{roomId},
+            #{teacherId},
+            #{teacherName},
+            ranked.group_code,
+            ranked.group_name,
+            coalesce(ranked.seat_row, ((ranked.rn - 1) / coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_col, ((ranked.rn - 1) % coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(ranked.seat_number, cast(ranked.rn as varchar)),
+            '0',
+            'system',
+            current_timestamp,
+            'auto bind by group room'
+        from (
+            select
+                s.student_id,
+                g.group_code,
+                g.group_name,
+                s.seat_row,
+                s.seat_col,
+                s.seat_number,
+                row_number() over(order by s.student_id) as rn
+            from bus_student s
+                join bus_class_group g on g.group_id = s.group_id
+            where s.class_id = #{classId}
+              and g.group_id = #{groupId}
+              and not exists (
+                  select 1
+                  from bus_course_student cs_busy
+                      join bus_course c_busy on c_busy.course_id = cs_busy.course_id
+                      join bus_course c_current on c_current.course_id = #{courseId}
+                  where cs_busy.student_id = s.student_id
+                    and c_busy.status = '1'
+                    and c_current.status = '1'
+                    and c_busy.course_id != c_current.course_id
+                    and c_busy.start_time &lt; c_current.end_time
+                    and c_busy.end_time &gt; c_current.start_time
+              )
+        ) ranked
+            left join bus_room r on r.room_id = #{roomId}
+        where coalesce(r.seat_layout_type, 'STANDARD') = 'NONE'
+           or (
+            ranked.seat_row is not null
+           and ranked.seat_col is not null
+        ) or ranked.rn &lt;= coalesce(nullif(r.seat_rows, 0), 6) * coalesce(nullif(r.seat_columns, 0), 8)
+    </insert>
+
+    <insert id="insertCourseStudentsForNewClassStudent">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            coalesce((select max(course_student_id) from bus_course_student), 0) + row_number() over(order by c.course_id),
+            c.course_id,
+            s.student_id,
+            c.room_id,
+            g.group_code,
+            g.group_name,
+            coalesce(s.seat_row, ((coalesce(existing.bound_count, 0)) / coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(s.seat_col, ((coalesce(existing.bound_count, 0)) % coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(s.seat_number, cast(coalesce(existing.bound_count, 0) + 1 as varchar)),
+            '0',
+            'system',
+            current_timestamp,
+            'auto append new class student'
+        from bus_student s
+            join bus_course c on c.class_id = s.class_id
+            left join bus_class_group g on g.group_id = s.group_id
+            left join bus_room r on r.room_id = c.room_id
+            left join (
+                select course_id, count(1) as bound_count
+                from bus_course_student
+                group by course_id
+            ) existing on existing.course_id = c.course_id
+        where s.student_id = #{studentId}
+          and s.class_id is not null
+          and coalesce(c.status, '1') = '1'
+          and coalesce(c.teach_mode, 'CLASS') != 'GROUP'
+          and (c.end_time is null or c.end_time >= current_timestamp)
+          and not exists (
+              select 1
+              from bus_course_student cs
+              where cs.course_id = c.course_id
+                and cs.student_id = s.student_id
+          )
+          and (
+              coalesce(r.seat_layout_type, 'STANDARD') = 'NONE'
+              or (s.seat_row is not null and s.seat_col is not null)
+              or coalesce(existing.bound_count, 0) &lt; coalesce(nullif(r.seat_rows, 0), 6) * coalesce(nullif(r.seat_columns, 0), 8)
+          )
+    </insert>
+
+    <insert id="insertCourseStudentsForNewGroupStudent">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            teacher_id,
+            teacher_name,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            coalesce((select max(course_student_id) from bus_course_student), 0) + row_number() over(order by c.course_id, group_meta.room_id),
+            c.course_id,
+            s.student_id,
+            group_meta.room_id,
+            group_meta.teacher_id,
+            group_meta.teacher_name,
+            g.group_code,
+            g.group_name,
+            coalesce(s.seat_row, ((coalesce(existing.bound_count, 0)) / coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(s.seat_col, ((coalesce(existing.bound_count, 0)) % coalesce(nullif(r.seat_columns, 0), 8)) + 1),
+            coalesce(s.seat_number, cast(coalesce(existing.bound_count, 0) + 1 as varchar)),
+            '0',
+            'system',
+            current_timestamp,
+            'auto append new group student'
+        from bus_student s
+            join bus_course c on c.class_id = s.class_id
+            join bus_class_group g on g.group_id = s.group_id
+            join (
+                select
+                    cs.course_id,
+                    cs.group_code,
+                    coalesce(g.group_name, max(cs.group_name)) as group_name,
+                    max(cs.room_id) as room_id,
+                    max(cs.teacher_id) as teacher_id,
+                    max(cs.teacher_name) as teacher_name
+                from bus_course_student cs
+                    join bus_course cgm on cgm.course_id = cs.course_id
+                    left join bus_class_group g on g.class_id = cgm.class_id
+                        and trim(g.group_code) = trim(cs.group_code)
+                where cs.group_code is not null
+                  and cs.group_code != ''
+                group by cs.course_id, cs.group_code, g.group_name
+            ) group_meta on group_meta.course_id = c.course_id and trim(group_meta.group_code) = trim(g.group_code)
+            left join bus_room r on r.room_id = group_meta.room_id
+            left join (
+                select course_id, group_code, room_id, count(1) as bound_count
+                from bus_course_student
+                group by course_id, group_code, room_id
+            ) existing on existing.course_id = c.course_id
+                and trim(existing.group_code) = trim(g.group_code)
+                and existing.room_id = group_meta.room_id
+        where s.student_id = #{studentId}
+          and s.class_id is not null
+          and g.group_code is not null
+          and g.group_code != ''
+          and coalesce(c.status, '1') = '1'
+          and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          and (c.end_time is null or c.end_time >= current_timestamp)
+          and not exists (
+              select 1
+              from bus_course_student cs
+              where cs.course_id = c.course_id
+                and cs.student_id = s.student_id
+          )
+          and (
+              coalesce(r.seat_layout_type, 'STANDARD') = 'NONE'
+              or (s.seat_row is not null and s.seat_col is not null)
+              or coalesce(existing.bound_count, 0) &lt; coalesce(nullif(r.seat_rows, 0), 6) * coalesce(nullif(r.seat_columns, 0), 8)
+          )
+    </insert>
+
+    <insert id="insertCourseStudentsForExternalSeat">
+        insert into bus_course_student (
+            course_student_id,
+            course_id,
+            student_id,
+            room_id,
+            group_code,
+            group_name,
+            seat_row,
+            seat_col,
+            seat_number,
+            status,
+            create_by,
+            create_time,
+            remark
+        )
+        select
+            coalesce((select max(course_student_id) from bus_course_student), 0) + row_number() over(order by c.course_id),
+            c.course_id,
+            s.student_id,
+            c.room_id,
+            g.group_code,
+            g.group_name,
+            s.seat_row,
+            s.seat_col,
+            s.seat_number,
+            '0',
+            'external_sync',
+            current_timestamp,
+            'external seat sync bind'
+        from bus_student s
+            join bus_course c on c.class_id = s.class_id
+            join bus_room r on r.room_id = c.room_id
+            left join bus_class_group g on g.group_id = s.group_id
+        where s.student_id = #{studentId}
+          and s.class_id = #{classId}
+          and r.room_code = 'EXT-' || cast(#{classroomId} as varchar)
+          and coalesce(c.status, '1') = '1'
+          and coalesce(c.teach_mode, 'CLASS') != 'GROUP'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and not exists (
+              select 1
+              from bus_course_student cs
+              where cs.course_id = c.course_id
+                and cs.student_id = s.student_id
+          )
+    </insert>
+
+    <delete id="deleteExternalSeatAttendanceByStudentClassroom">
+        delete from bus_attendance a
+        using bus_course_student cs, bus_course c, bus_room r
+        where a.course_student_id = cs.course_student_id
+          and cs.course_id = c.course_id
+          and r.room_id = case
+              when coalesce(c.teach_mode, 'CLASS') = 'GROUP' and cs.room_id is not null then cs.room_id
+              else c.room_id
+          end
+          and cs.student_id = #{studentId}
+          and c.class_id = #{classId}
+          and r.room_code = 'EXT-' || cast(#{classroomId} as varchar)
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and (a.sign_time is null or a.status = '0')
+    </delete>
+
+    <delete id="deleteExternalSeatCourseStudentsByStudentClassroom">
+        delete from bus_course_student cs
+        using bus_course c, bus_room r
+        where c.course_id = cs.course_id
+          and r.room_id = case
+              when coalesce(c.teach_mode, 'CLASS') = 'GROUP' and cs.room_id is not null then cs.room_id
+              else c.room_id
+          end
+          and cs.student_id = #{studentId}
+          and c.class_id = #{classId}
+          and r.room_code = 'EXT-' || cast(#{classroomId} as varchar)
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+                and a.sign_time is not null
+                and a.status != '0'
+          )
+    </delete>
+
+    <delete id="deleteExternalSeatAttendanceByPosition">
+        delete from bus_attendance a
+        using bus_course_student cs, bus_course c, bus_room r
+        where a.course_student_id = cs.course_student_id
+          and cs.course_id = c.course_id
+          and r.room_id = case
+              when coalesce(c.teach_mode, 'CLASS') = 'GROUP' and cs.room_id is not null then cs.room_id
+              else c.room_id
+          end
+          and cs.seat_row = #{seatRow}
+          and cs.seat_col = #{seatCol}
+          and c.class_id = #{classId}
+          and r.room_code = 'EXT-' || cast(#{classroomId} as varchar)
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and (a.sign_time is null or a.status = '0')
+    </delete>
+
+    <delete id="deleteExternalSeatCourseStudentsByPosition">
+        delete from bus_course_student cs
+        using bus_course c, bus_room r
+        where c.course_id = cs.course_id
+          and r.room_id = case
+              when coalesce(c.teach_mode, 'CLASS') = 'GROUP' and cs.room_id is not null then cs.room_id
+              else c.room_id
+          end
+          and cs.seat_row = #{seatRow}
+          and cs.seat_col = #{seatCol}
+          and c.class_id = #{classId}
+          and r.room_code = 'EXT-' || cast(#{classroomId} as varchar)
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+                and a.sign_time is not null
+                and a.status != '0'
+          )
+    </delete>
+
+    <update id="updateCourseStudentSnapshotFromStudent">
+        update bus_course_student
+        set group_code = (
+                select g.group_code
+                from bus_student s
+                    left join bus_class_group g on g.group_id = s.group_id
+                where s.student_id = bus_course_student.student_id
+            ),
+            group_name = (
+                select g.group_name
+                from bus_student s
+                    left join bus_class_group g on g.group_id = s.group_id
+                where s.student_id = bus_course_student.student_id
+            ),
+            seat_row = coalesce((
+                select s.seat_row
+                from bus_student s
+                where s.student_id = bus_course_student.student_id
+            ), seat_row),
+            seat_col = coalesce((
+                select s.seat_col
+                from bus_student s
+                where s.student_id = bus_course_student.student_id
+            ), seat_col),
+            seat_number = coalesce((
+                select s.seat_number
+                from bus_student s
+                where s.student_id = bus_course_student.student_id
+            ), seat_number)
+        where student_id = #{studentId}
+          and exists (
+              select 1
+              from bus_course c
+              where c.course_id = bus_course_student.course_id
+                and coalesce(c.status, '1') = '1'
+                and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          )
+          and exists (
+              select 1
+              from bus_student s
+              where s.student_id = bus_course_student.student_id
+          )
+    </update>
+
+    <update id="updateGroupCourseTeacherSnapshotByTeacherId">
+        update bus_course_student
+        set teacher_name = (
+                select t.teacher_name
+                from bus_teacher t
+                where t.teacher_id = #{teacherId}
+            )
+        where teacher_id = #{teacherId}
+          and exists (
+              select 1
+              from bus_course c
+              where c.course_id = bus_course_student.course_id
+                and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          )
+    </update>
+
+    <update id="refreshExternalCourseTeacherNamesByExternalTeacherId">
+        update bus_course
+        set update_time = current_timestamp
+        where 1 = 0
+    </update>
+
+    <select id="selectCoursesByExternalTeacherId" resultMap="BusCourseResult">
+        <include refid="selectBusCourseVo" />
+        where c.remark like '%externalTeacherIds=%'
+          and (
+              '|' || split_part(split_part(c.remark, 'externalTeacherIds=', 2), ', externalTeachers=', 1) || '|'
+          ) like '%|' || cast(#{externalTeacherId} as varchar) || '|%'
+        order by c.course_id
+    </select>
+
+    <update id="updateCourseRemarkByCourseId">
+        update bus_course
+        set remark = #{remark},
+            update_time = current_timestamp
+        where course_id = #{courseId}
+    </update>
+
+    <update id="updateAttendanceSeatFromCourseStudentByStudentId">
+        update bus_attendance
+        set seat_number = (
+                select cs.seat_number
+                from bus_course_student cs
+                    join bus_course c on c.course_id = cs.course_id
+                where cs.course_student_id = bus_attendance.course_student_id
+                  and cs.student_id = #{studentId}
+                  and coalesce(c.status, '1') = '1'
+                  and (c.end_time is null or c.end_time &gt;= current_timestamp)
+            ),
+            update_time = current_timestamp
+        where (sign_time is null or status = '0')
+          and exists (
+              select 1
+              from bus_course_student cs
+                  join bus_course c on c.course_id = cs.course_id
+              where cs.course_student_id = bus_attendance.course_student_id
+                and cs.student_id = #{studentId}
+                and coalesce(c.status, '1') = '1'
+                and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          )
+    </update>
+
+    <delete id="deleteFutureGroupAttendanceByStudentId">
+        delete from bus_attendance a
+        using bus_course_student cs, bus_course c
+        where a.course_student_id = cs.course_student_id
+          and c.course_id = cs.course_id
+          and cs.student_id = #{studentId}
+          and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          and coalesce(c.status, '1') = '1'
+          and c.start_time &gt; current_timestamp
+    </delete>
+
+    <delete id="deleteFutureGroupCourseStudentsByStudentId">
+        delete from bus_course_student cs
+        using bus_course c
+        where c.course_id = cs.course_id
+          and cs.student_id = #{studentId}
+          and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          and coalesce(c.status, '1') = '1'
+          and c.start_time &gt; current_timestamp
+    </delete>
+
+    <delete id="deletePendingGroupAttendanceByStudentId">
+        delete from bus_attendance a
+        using bus_course_student cs, bus_course c
+        where a.course_student_id = cs.course_student_id
+          and c.course_id = cs.course_id
+          and cs.student_id = #{studentId}
+          and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and (a.sign_time is null or a.status = '0')
+    </delete>
+
+    <delete id="deletePendingGroupCourseStudentsByStudentId">
+        delete from bus_course_student cs
+        using bus_course c
+        where c.course_id = cs.course_id
+          and cs.student_id = #{studentId}
+          and coalesce(c.teach_mode, 'CLASS') = 'GROUP'
+          and coalesce(c.status, '1') = '1'
+          and (c.end_time is null or c.end_time &gt;= current_timestamp)
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+                and a.sign_time is not null
+                and a.status != '0'
+          )
+    </delete>
+
+    <select id="countCourseStudentsByCourseId" parameterType="Long" resultType="int">
+        select count(1) from bus_course_student where course_id = #{courseId}
+    </select>
+
+    <select id="selectSeatCourseMeta" resultType="java.util.Map">
+        select
+            c.course_id as "courseId",
+            c.course_name as "courseName",
+            coalesce(group_meta.teacher_id, c.teacher_id) as "teacherId",
+            case
+                when c.teach_mode = 'GROUP' and group_meta.teacher_name is not null and group_meta.teacher_name != ''
+                then group_meta.teacher_name
+                when c.remark like '%externalTeachers=%'
+                then replace(split_part(split_part(c.remark, 'externalTeachers=', 2), ', courseIntro=', 1), '|', ' / ')
+                else t.teacher_name
+            end as "teacherName",
+            c.class_id as "classId",
+            case
+                when c.teach_mode = 'GROUP' and group_meta.group_name is not null and group_meta.group_name != ''
+                then bc.class_name || ' - ' || group_meta.group_name
+                else bc.class_name
+            end as "className",
+            case
+                when c.teach_mode = 'GROUP' and group_meta.room_id is not null then group_meta.room_id
+                else c.room_id
+            end as "roomId",
+            case
+                when c.teach_mode = 'GROUP' and group_room.room_name is not null then group_room.room_name
+                else r.room_name
+            end as "roomName",
+            c.teach_mode as "teachMode",
+            group_meta.group_code as "groupCode",
+            group_meta.group_name as "groupName",
+            c.start_time as "startTime",
+            c.end_time as "endTime",
+            count(distinct cs.student_id) as "boundStudentCount",
+            count(distinct s.class_id) as "boundClassCount",
+            case
+                when c.class_id is not null then bc.class_id
+                when count(distinct s.class_id) = 1 then max(sb.class_id)
+                else null
+            end as "inferredClassId",
+            case
+                when c.class_id is not null then bc.class_name
+                when count(distinct s.class_id) = 1 then max(sb.class_name)
+                else null
+            end as "inferredClassName"
+        from bus_course c
+            left join bus_teacher t on c.teacher_id = t.teacher_id
+            left join bus_class bc on c.class_id = bc.class_id
+            left join bus_room r on c.room_id = r.room_id
+            left join (
+                select
+                    ranked.course_id,
+                    ranked.room_id,
+                    ranked.group_code,
+                    ranked.group_name,
+                    ranked.teacher_id,
+                    ranked.teacher_name
+                from (
+                    select
+                        src.course_id,
+                        src.room_id,
+                        src.group_code,
+                        src.group_name,
+                        src.teacher_id,
+                        src.teacher_name,
+                        row_number() over (
+                            partition by src.course_id, src.room_id
+                            order by
+                                src.source_priority,
+                                case when src.teacher_name is not null and src.teacher_name != '' then 0 else 1 end,
+                                case when src.group_code is null or trim(src.group_code) = '' then 1 else 0 end,
+                                trim(src.group_code) nulls last,
+                                src.source_order
+                        ) as rn
+                    from (
+                        select
+                            0 as source_priority,
+                            cgr.course_id,
+                            cgr.room_id,
+                            g.group_code,
+                            g.group_name,
+                            cgr.teacher_id,
+                            t.teacher_name,
+                            cgr.course_group_room_id as source_order
+                        from bus_course_group_room cgr
+                            join bus_course cgm on cgm.course_id = cgr.course_id
+                            left join bus_class_group g on g.group_id = cgr.group_id
+                            left join bus_teacher t on t.teacher_id = cgr.teacher_id
+                        where cgr.room_id = #{roomId,jdbcType=BIGINT}
+                    ) src
+                ) ranked
+                where ranked.rn = 1
+            ) group_meta on group_meta.course_id = c.course_id
+            left join bus_room group_room on group_room.room_id = group_meta.room_id
+            left join bus_course_student cs on c.course_id = cs.course_id
+                and (
+                    coalesce(c.teach_mode, 'CLASS') != 'GROUP'
+                    or #{roomId,jdbcType=BIGINT} is null
+                    or cs.room_id = #{roomId,jdbcType=BIGINT}
+                )
+            left join bus_student s on cs.student_id = s.student_id
+            left join bus_class sb on s.class_id = sb.class_id
+        where c.course_id = #{courseId}
+        group by
+            c.course_id,
+            c.course_name,
+            c.teacher_id,
+            t.teacher_name,
+            c.remark,
+            c.class_id,
+            bc.class_id,
+            bc.class_name,
+            c.room_id,
+            r.room_name,
+            group_meta.room_id,
+            group_room.room_name,
+            group_meta.group_code,
+            group_meta.group_name,
+            group_meta.teacher_id,
+            group_meta.teacher_name,
+            c.teach_mode,
+            c.start_time,
+            c.end_time,
+            c.remark
+    </select>
+
+    <select id="selectPreviousCourseEndTime" resultType="java.util.Date">
+        select max(prev.end_time)
+        from bus_course prev
+        where prev.course_id != #{courseId}
+          and prev.room_id = #{roomId}
+          and prev.status = '1'
+          and prev.start_time &lt; #{startTime}
+          and cast(prev.start_time as date) = cast(#{startTime} as date)
+    </select>
+
+    <select id="countConflictingCourses" resultType="int">
+        select count(1)
+        from bus_course c
+        where c.room_id = #{roomId}
+          and c.status = '1'
+          and c.course_id != #{excludeCourseId}
+          and c.start_time &lt; #{endTime}
+          and c.end_time &gt; #{startTime}
+    </select>
+
+    <delete id="deleteAttendanceByCourseId" parameterType="Long">
+        delete from bus_attendance where course_id = #{courseId}
+    </delete>
+
+    <delete id="deleteAttendanceByStudentIds">
+        delete from bus_attendance
+        where student_id in
+        <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+            #{studentId}
+        </foreach>
+    </delete>
+
+    <delete id="deleteCourseStudentsByStudentIds">
+        delete from bus_course_student
+        where student_id in
+        <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+            #{studentId}
+        </foreach>
+    </delete>
+
+    <insert id="insertAttendanceFromCourseStudents" parameterType="Long">
+        insert into bus_attendance (
+            attendance_id,
+            course_student_id,
+            course_id,
+            student_id,
+            sign_time,
+            status,
+            seat_number,
+            create_time,
+            remark
+        )
+        select
+            course_student_id,
+            course_student_id,
+            course_id,
+            student_id,
+            null,
+            '0',
+            seat_number,
+            current_timestamp,
+            'auto create from course student binding'
+        from bus_course_student
+        where course_id = #{courseId}
+    </insert>
+
+    <insert id="insertMissingAttendanceByStudentId">
+        insert into bus_attendance (
+            attendance_id,
+            course_student_id,
+            course_id,
+            student_id,
+            sign_time,
+            status,
+            seat_number,
+            create_time,
+            update_time,
+            remark
+        )
+        select
+            coalesce((select max(attendance_id) from bus_attendance), 0) + row_number() over(order by cs.course_student_id),
+            cs.course_student_id,
+            cs.course_id,
+            cs.student_id,
+            null,
+            '0',
+            cs.seat_number,
+            current_timestamp,
+            current_timestamp,
+            'auto init new student attendance status'
+        from bus_course_student cs
+        where cs.student_id = #{studentId}
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+          )
+    </insert>
+
+</mapper>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusAppVersionMapper">
+    <resultMap type="BusAppVersion" id="BusAppVersionResult">
+        <result property="versionId" column="version_id" />
+        <result property="appName" column="app_name" />
+        <result property="packageName" column="package_name" />
+        <result property="versionCode" column="version_code" />
+        <result property="versionName" column="version_name" />
+        <result property="apkUrl" column="apk_url" />
+        <result property="apkPath" column="apk_path" />
+        <result property="fileSize" column="file_size" />
+        <result property="sha256" column="sha256" />
+        <result property="publishStatus" column="publish_status" />
+        <result property="releaseNote" column="release_note" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectAppVersionVo">
+        select version_id, app_name, package_name, version_code, version_name, apk_url, apk_path,
+               file_size, sha256, publish_status, release_note, create_by, create_time,
+               update_by, update_time, remark
+        from bus_app_version
+    </sql>
+
+    <select id="selectBusAppVersionByVersionId" parameterType="Long" resultMap="BusAppVersionResult">
+        <include refid="selectAppVersionVo" /> where version_id = #{versionId}
+    </select>
+
+    <select id="selectBusAppVersionByVersionCode" parameterType="Long" resultMap="BusAppVersionResult">
+        <include refid="selectAppVersionVo" /> where version_code = #{versionCode}
+    </select>
+
+    <select id="selectBusAppVersionList" parameterType="BusAppVersion" resultMap="BusAppVersionResult">
+        <include refid="selectAppVersionVo" />
+        <where>
+            <if test="versionCode != null"> and version_code = #{versionCode}</if>
+            <if test="versionName != null and versionName != ''"> and version_name like '%' || #{versionName} || '%'</if>
+            <if test="publishStatus != null and publishStatus != ''"> and publish_status = #{publishStatus}</if>
+        </where>
+        order by version_code desc, version_id desc
+    </select>
+
+    <select id="selectMaxVersionId" resultType="Long">
+        select max(version_id) from bus_app_version
+    </select>
+
+    <insert id="insertBusAppVersion" parameterType="BusAppVersion">
+        insert into bus_app_version
+            (version_id, app_name, package_name, version_code, version_name, apk_url, apk_path,
+             file_size, sha256, publish_status, release_note, create_by, create_time, remark)
+        values
+            (#{versionId}, #{appName}, #{packageName}, #{versionCode}, #{versionName}, #{apkUrl}, #{apkPath},
+             #{fileSize}, #{sha256}, #{publishStatus}, #{releaseNote}, #{createBy}, #{createTime}, #{remark})
+    </insert>
+
+    <update id="updateBusAppVersion" parameterType="BusAppVersion">
+        update bus_app_version
+        <trim prefix="set" suffixOverrides=",">
+            <if test="appName != null">app_name = #{appName},</if>
+            <if test="packageName != null">package_name = #{packageName},</if>
+            <if test="versionCode != null">version_code = #{versionCode},</if>
+            <if test="versionName != null">version_name = #{versionName},</if>
+            <if test="apkUrl != null">apk_url = #{apkUrl},</if>
+            <if test="apkPath != null">apk_path = #{apkPath},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="sha256 != null">sha256 = #{sha256},</if>
+            <if test="publishStatus != null">publish_status = #{publishStatus},</if>
+            <if test="releaseNote != null">release_note = #{releaseNote},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where version_id = #{versionId}
+    </update>
+
+    <delete id="deleteBusAppVersionByVersionId" parameterType="Long">
+        delete from bus_app_version where version_id = #{versionId}
+    </delete>
+</mapper>
+

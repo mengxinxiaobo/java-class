@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusTerminalDisplayStateMapper">
+
+    <resultMap type="BusTerminalDisplayState" id="BusTerminalDisplayStateResult">
+        <result property="terminalId" column="terminal_id" />
+        <result property="displayMode" column="display_mode" />
+        <result property="playlistId" column="playlist_id" />
+        <result property="version" column="version" />
+        <result property="lockTouch" column="lock_touch" />
+        <result property="updateTime" column="update_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="playlistName" column="playlist_name" />
+    </resultMap>
+
+    <select id="selectByTerminalId" resultMap="BusTerminalDisplayStateResult">
+        select s.terminal_id, s.display_mode, s.playlist_id, s.version, s.lock_touch,
+               s.update_time, s.update_by, p.playlist_name
+        from bus_terminal_display_state s
+        left join bus_display_playlist p on s.playlist_id = p.playlist_id
+        where s.terminal_id = #{terminalId}
+    </select>
+
+    <select id="selectStateList" parameterType="BusTerminalDisplayState" resultMap="BusTerminalDisplayStateResult">
+        select s.terminal_id, s.display_mode, s.playlist_id, s.version, s.lock_touch,
+               s.update_time, s.update_by, p.playlist_name
+        from bus_terminal_display_state s
+        left join bus_display_playlist p on s.playlist_id = p.playlist_id
+        left join bus_terminal t on s.terminal_id = t.terminal_id
+        <where>
+            <if test="terminalId != null"> and s.terminal_id = #{terminalId}</if>
+            <if test="displayMode != null and displayMode != ''"> and s.display_mode = #{displayMode}</if>
+            ${params.dataScope}
+        </where>
+        order by s.update_time desc
+    </select>
+
+    <select id="selectNextVersion" resultType="Long">
+        select coalesce(max(version), 0) + 1 from bus_terminal_display_state where terminal_id = #{terminalId}
+    </select>
+
+    <insert id="insertState" parameterType="BusTerminalDisplayState">
+        insert into bus_terminal_display_state(terminal_id, display_mode, playlist_id, version, lock_touch, update_time, update_by)
+        values(#{terminalId}, #{displayMode}, #{playlistId}, #{version}, #{lockTouch}, #{updateTime}, #{updateBy})
+    </insert>
+
+    <update id="updateState" parameterType="BusTerminalDisplayState">
+        update bus_terminal_display_state
+        set display_mode = #{displayMode},
+            playlist_id = #{playlistId},
+            version = #{version},
+            lock_touch = #{lockTouch},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        where terminal_id = #{terminalId}
+    </update>
+
+    <select id="selectPayloadItems" resultType="map">
+        select i.media_id as "mediaId",
+               m.media_name as "mediaName",
+               m.media_type as "mediaType",
+               m.file_url as "url",
+               m.file_size as "fileSize",
+               m.sha256 as "sha256",
+               coalesce(i.duration_sec, m.duration_sec, 10) as "durationSec",
+               i.sort_no as "sortNo"
+        from bus_display_playlist_item i
+        inner join bus_display_media m on i.media_id = m.media_id
+        where i.playlist_id = #{playlistId}
+          and coalesce(m.status, '0') = '0'
+        order by coalesce(i.sort_no, 9999), i.item_id
+    </select>
+</mapper>

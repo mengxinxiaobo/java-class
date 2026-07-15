@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusTerminalScreenCommandMapper">
+    <select id="selectMaxCommandId" resultType="Long">
+        select max(command_id) from bus_terminal_screen_command
+    </select>
+
+    <insert id="insertCommand" parameterType="BusTerminalScreenCommand">
+        insert into bus_terminal_screen_command
+            (command_id, terminal_id, screen_id, target_enabled, command_status,
+             result_message, command_time, create_by, create_time)
+        values
+            (#{commandId}, #{terminalId}, #{screenId}, #{targetEnabled}, #{commandStatus},
+             #{resultMessage}, #{commandTime}, #{createBy}, #{createTime})
+    </insert>
+
+    <update id="updateDispatchStatus">
+        update bus_terminal_screen_command
+        set command_status = #{status},
+            result_message = #{message},
+            update_time = now(),
+            finish_time = case when #{status} = 'OFFLINE' then now() else finish_time end
+        where command_id = #{commandId}
+    </update>
+
+    <update id="updateExecutionResult">
+        update bus_terminal_screen_command
+        set command_status = #{status},
+            result_code = #{resultCode},
+            result_message = #{message},
+            update_time = now(),
+            finish_time = now()
+        where command_id = #{commandId} and terminal_id = #{terminalId}
+    </update>
+</mapper>

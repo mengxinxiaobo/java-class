@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusClassMapper">
+
+    <resultMap type="BusClass" id="BusClassResult">
+        <id property="classId" column="class_id" />
+        <result property="className" column="class_name" />
+        <result property="startDate" column="start_date" />
+        <result property="endDate" column="end_date" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusClassVo">
+        select class_id, class_name, start_date, end_date, dept_id,
+               create_by, create_time, update_by, update_time, remark
+        from bus_class c
+    </sql>
+
+    <select id="selectBusClassList" parameterType="BusClass" resultMap="BusClassResult">
+        <include refid="selectBusClassVo"/>
+        <where>
+            <if test="className != null and className != ''">and c.class_name like '%' || #{className} || '%'</if>
+            <if test="deptId != null">and c.dept_id = #{deptId}</if>
+            ${params.dataScope}
+        </where>
+        order by c.start_date desc nulls last, c.class_id desc
+    </select>
+
+    <select id="selectBusClassByClassId" parameterType="Long" resultMap="BusClassResult">
+        <include refid="selectBusClassVo"/>
+        where c.class_id = #{classId}
+    </select>
+
+    <insert id="insertBusClass" parameterType="BusClass">
+        insert into bus_class
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="classId != null">class_id,</if>
+            class_name,
+            <if test="startDate != null">start_date,</if>
+            <if test="endDate != null">end_date,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="classId != null">#{classId},</if>
+            #{className},
+            <if test="startDate != null">#{startDate},</if>
+            <if test="endDate != null">#{endDate},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusClass" parameterType="BusClass">
+        update bus_class
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="className != null and className != ''">class_name = #{className},</if>
+            <if test="startDate != null">start_date = #{startDate},</if>
+            <if test="endDate != null">end_date = #{endDate},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where class_id = #{classId}
+    </update>
+
+    <delete id="deleteBusClassByClassId" parameterType="Long">
+        delete from bus_class where class_id = #{classId}
+    </delete>
+
+    <delete id="deleteBusClassByClassIds" parameterType="String">
+        delete from bus_class where class_id in
+        <foreach item="classId" collection="array" open="(" separator="," close=")">
+            #{classId}
+        </foreach>
+    </delete>
+</mapper>

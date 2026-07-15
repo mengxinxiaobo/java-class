@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusAppUpdateTaskMapper">
+    <resultMap type="BusAppUpdateTask" id="BusAppUpdateTaskResult">
+        <result property="taskId" column="task_id" />
+        <result property="terminalId" column="terminal_id" />
+        <result property="terminalName" column="terminal_name" />
+        <result property="versionId" column="version_id" />
+        <result property="fromVersionCode" column="from_version_code" />
+        <result property="targetVersionCode" column="target_version_code" />
+        <result property="targetVersionName" column="target_version_name" />
+        <result property="taskStatus" column="task_status" />
+        <result property="downloadProgress" column="download_progress" />
+        <result property="resultMessage" column="result_message" />
+        <result property="commandTime" column="command_time" />
+        <result property="finishTime" column="finish_time" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <select id="selectMaxTaskId" resultType="Long">
+        select max(task_id) from bus_app_update_task
+    </select>
+
+    <select id="selectBusAppUpdateTaskByTaskId" parameterType="Long" resultMap="BusAppUpdateTaskResult">
+        select u.*, t.device_name as terminal_name
+        from bus_app_update_task u left join bus_terminal t on t.terminal_id = u.terminal_id
+        where u.task_id = #{taskId}
+    </select>
+
+    <select id="selectBusAppUpdateTaskList" parameterType="BusAppUpdateTask" resultMap="BusAppUpdateTaskResult">
+        select u.*, t.device_name as terminal_name
+        from bus_app_update_task u left join bus_terminal t on t.terminal_id = u.terminal_id
+        <where>
+            <if test="terminalId != null"> and u.terminal_id = #{terminalId}</if>
+            <if test="versionId != null"> and u.version_id = #{versionId}</if>
+            <if test="taskStatus != null and taskStatus != ''"> and u.task_status = #{taskStatus}</if>
+            ${params.dataScope}
+        </where>
+        order by u.create_time desc, u.task_id desc
+    </select>
+
+    <insert id="insertBusAppUpdateTask" parameterType="BusAppUpdateTask">
+        insert into bus_app_update_task
+            (task_id, terminal_id, version_id, from_version_code, target_version_code, target_version_name,
+             task_status, download_progress, result_message, command_time, create_by, create_time)
+        values
+            (#{taskId}, #{terminalId}, #{versionId}, #{fromVersionCode}, #{targetVersionCode}, #{targetVersionName},
+             #{taskStatus}, #{downloadProgress}, #{resultMessage}, #{commandTime}, #{createBy}, #{createTime})
+    </insert>
+
+    <update id="updateTaskStatus">
+        update bus_app_update_task
+        set task_status = #{status},
+            download_progress = coalesce(#{progress}, download_progress),
+            result_message = #{message},
+            update_time = now(),
+            finish_time = case when #{status} in ('SUCCESS', 'FAILED') then now() else finish_time end
+        where task_id = #{taskId}
+    </update>
+
+    <update id="confirmTaskSuccess">
+        update bus_app_update_task
+        set task_status = 'SUCCESS', download_progress = 100, result_message = #{message},
+            update_time = now(), finish_time = now()
+        where task_id = (
+            select task_id from bus_app_update_task
+            where terminal_id = #{terminalId} and target_version_code = #{versionCode}
+              and task_status = 'INSTALLING'
+            order by create_time desc
+            limit 1
+        )
+    </update>
+</mapper>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusDisplayMediaMapper">
+
+    <resultMap type="BusDisplayMedia" id="BusDisplayMediaResult">
+        <result property="mediaId" column="media_id" />
+        <result property="mediaName" column="media_name" />
+        <result property="mediaType" column="media_type" />
+        <result property="fileUrl" column="file_url" />
+        <result property="fileSize" column="file_size" />
+        <result property="sha256" column="sha256" />
+        <result property="durationSec" column="duration_sec" />
+        <result property="status" column="status" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectVo">
+        select m.media_id, m.media_name, m.media_type, m.file_url, m.file_size, m.sha256,
+               m.duration_sec, m.status, m.dept_id, m.create_by, m.create_time,
+               m.update_by, m.update_time, m.remark
+        from bus_display_media m
+    </sql>
+
+    <select id="selectBusDisplayMediaByMediaId" resultMap="BusDisplayMediaResult">
+        <include refid="selectVo" />
+        where m.media_id = #{mediaId}
+    </select>
+
+    <select id="selectBusDisplayMediaList" parameterType="BusDisplayMedia" resultMap="BusDisplayMediaResult">
+        <include refid="selectVo" />
+        <where>
+            <if test="mediaName != null and mediaName != ''"> and m.media_name like '%' || #{mediaName} || '%'</if>
+            <if test="mediaType != null and mediaType != ''"> and upper(m.media_type) = upper(#{mediaType})</if>
+            <if test="status != null and status != ''"> and m.status = #{status}</if>
+            ${params.dataScope}
+        </where>
+        order by m.media_id desc
+    </select>
+
+    <select id="selectMaxMediaId" resultType="Long">
+        select max(media_id) from bus_display_media
+    </select>
+
+    <insert id="insertBusDisplayMedia" parameterType="BusDisplayMedia">
+        insert into bus_display_media
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="mediaId != null">media_id,</if>
+            <if test="mediaName != null">media_name,</if>
+            <if test="mediaType != null">media_type,</if>
+            <if test="fileUrl != null">file_url,</if>
+            <if test="fileSize != null">file_size,</if>
+            <if test="sha256 != null">sha256,</if>
+            <if test="durationSec != null">duration_sec,</if>
+            <if test="status != null">status,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="mediaId != null">#{mediaId},</if>
+            <if test="mediaName != null">#{mediaName},</if>
+            <if test="mediaType != null">#{mediaType},</if>
+            <if test="fileUrl != null">#{fileUrl},</if>
+            <if test="fileSize != null">#{fileSize},</if>
+            <if test="sha256 != null">#{sha256},</if>
+            <if test="durationSec != null">#{durationSec},</if>
+            <if test="status != null">#{status},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusDisplayMedia" parameterType="BusDisplayMedia">
+        update bus_display_media
+        <trim prefix="set" suffixOverrides=",">
+            <if test="mediaName != null">media_name = #{mediaName},</if>
+            <if test="mediaType != null">media_type = #{mediaType},</if>
+            <if test="fileUrl != null">file_url = #{fileUrl},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="sha256 != null">sha256 = #{sha256},</if>
+            <if test="durationSec != null">duration_sec = #{durationSec},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where media_id = #{mediaId}
+    </update>
+
+    <delete id="deleteBusDisplayMediaByMediaId">
+        delete from bus_display_media where media_id = #{mediaId}
+    </delete>
+
+    <delete id="deleteBusDisplayMediaByMediaIds">
+        delete from bus_display_media where media_id in
+        <foreach item="mediaId" collection="array" open="(" separator="," close=")">
+            #{mediaId}
+        </foreach>
+    </delete>
+</mapper>

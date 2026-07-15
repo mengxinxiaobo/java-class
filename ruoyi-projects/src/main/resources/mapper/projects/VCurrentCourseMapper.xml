@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.VCurrentCourseMapper">
+    
+    <resultMap type="VCurrentCourse" id="VCurrentCourseResult">
+        <result property="terminalId"    column="terminal_id"    />
+        <result property="deviceName"    column="device_name"    />
+        <result property="roomId"    column="room_id"    />
+        <result property="roomName"    column="room_name"    />
+        <result property="courseId"    column="course_id"    />
+        <result property="courseName"    column="course_name"    />
+        <result property="className"    column="class_name"    />
+        <result property="startTime"    column="start_time"    />
+        <result property="endTime"    column="end_time"    />
+        <result property="teacherName"    column="teacher_name"    />
+        <result property="teacherId"    column="teacher_id"    />
+        <result property="groupCode"    column="group_code"    />
+        <result property="groupName"    column="group_name"    />
+        <result property="courseStatus"    column="course_status"    />
+        <result property="deptId"    column="dept_id"    />
+    </resultMap>
+
+    <sql id="externalTeacherNameExpr">
+        case
+            when c.remark like '%externalTeachers=%'
+            then replace(split_part(split_part(c.remark, 'externalTeachers=', 2), ', courseIntro=', 1), '|', ' / ')
+            else te.teacher_name
+        end
+    </sql>
+
+    <sql id="selectVCurrentCourseVo">
+        select
+            t.terminal_id,
+            t.device_name,
+            t.dept_id,
+            r.room_id,
+            r.room_name,
+            c.course_id,
+            c.course_name,
+            case
+                when c.teach_mode = 'GROUP' and gtc.group_name is not null and gtc.group_name != ''
+                then bc.class_name || ' - ' || gtc.group_name
+                else bc.class_name
+            end as class_name,
+            c.start_time,
+            c.end_time,
+            case
+                when c.teach_mode = 'GROUP' and gtc.teacher_name is not null and gtc.teacher_name != ''
+                then gtc.teacher_name
+                else <include refid="externalTeacherNameExpr" />
+            end as teacher_name,
+            coalesce(gtc.teacher_id, c.teacher_id) as teacher_id,
+            gtc.group_code,
+            gtc.group_name,
+            c.status as course_status
+        from bus_terminal t
+            left join bus_room r on t.room_id = r.room_id
+            left join bus_course c on (
+                (coalesce(c.teach_mode, 'CLASS') = 'CLASS' and r.room_id = c.room_id)
+                or (
+                    c.teach_mode = 'GROUP'
+                    and (
+                        exists (
+                            select 1
+                            from bus_course_group_room cgr
+                            where cgr.course_id = c.course_id
+                              and cgr.room_id = r.room_id
+                        )
+                    )
+                )
+            )
+            left join bus_class bc on c.class_id = bc.class_id
+            left join bus_teacher te on c.teacher_id = te.teacher_id
+            left join (
+                select
+                    ranked.course_id,
+                    ranked.room_id,
+                    ranked.group_code,
+                    ranked.group_name,
+                    ranked.teacher_id,
+                    ranked.teacher_name
+                from (
+                    select
+                        src.course_id,
+                        src.room_id,
+                        src.group_code,
+                        src.group_name,
+                        src.teacher_id,
+                        src.teacher_name,
+                        row_number() over (
+                            partition by src.course_id, src.room_id
+                            order by
+                                src.source_priority,
+                                case when src.teacher_name is not null and src.teacher_name != '' then 0 else 1 end,
+                                case when src.group_code is null or trim(src.group_code) = '' then 1 else 0 end,
+                                trim(src.group_code) nulls last,
+                                src.source_order
+                        ) as rn
+                    from (
+                        select
+                            0 as source_priority,
+                            cgr.course_id,
+                            cgr.room_id,
+                            g.group_code,
+                            g.group_name,
+                            cgr.teacher_id,
+                            t.teacher_name,
+                            cgr.course_group_room_id as source_order
+                        from bus_course_group_room cgr
+                            join bus_course cgm on cgm.course_id = cgr.course_id
+                            left join bus_class_group g on g.group_id = cgr.group_id
+                            left join bus_teacher t on t.teacher_id = cgr.teacher_id
+                    ) src
+                ) ranked
+                where ranked.rn = 1
+            ) gtc on gtc.course_id = c.course_id and gtc.room_id = r.room_id
+    </sql>
+
+    <select id="selectVCurrentCourseList" parameterType="VCurrentCourse" resultMap="VCurrentCourseResult">
+        <include refid="selectVCurrentCourseVo"/>
+        <where>  
+            c.course_id is not null
+            and c.status = '1'
+            <if test="terminalId != null "> and t.terminal_id = #{terminalId}</if>
+            <if test="deviceName != null  and deviceName != ''"> and t.device_name like '%' || #{deviceName} || '%'</if>
+            <if test="roomId != null "> and r.room_id = #{roomId}</if>
+            <if test="roomName != null  and roomName != ''"> and r.room_name like '%' || #{roomName} || '%'</if>
+            <if test="courseId != null "> and c.course_id = #{courseId}</if>
+            <if test="courseName != null  and courseName != ''"> and c.course_name like '%' || #{courseName} || '%'</if>
+            <if test="startTime != null  and startTime != ''"> and c.start_time = #{startTime}</if>
+            <if test="endTime != null  and endTime != ''"> and c.end_time = #{endTime}</if>
+            <if test="teacherName != null  and teacherName != ''">
+                and (
+                    case
+                        when c.teach_mode = 'GROUP' and gtc.teacher_name is not null and gtc.teacher_name != ''
+                        then gtc.teacher_name
+                        else <include refid="externalTeacherNameExpr" />
+                    end
+                ) like '%' || #{teacherName} || '%'
+            </if>
+            <if test="courseStatus != null  and courseStatus != ''"> and c.status = #{courseStatus}</if>
+            ${params.dataScope}
+            and (c.end_time is null or c.end_time >= CURRENT_DATE)
+            and c.start_time &lt; CURRENT_DATE + 31
+        </where>
+        order by
+            case
+                when c.start_time &lt;= CURRENT_TIMESTAMP and (c.end_time is null or c.end_time >= CURRENT_TIMESTAMP) then 0
+                else 1
+            end,
+            c.start_time asc
+    </select>
+    
+    <select id="selectVCurrentCourseByTerminalId" parameterType="Long" resultMap="VCurrentCourseResult">
+        <include refid="selectVCurrentCourseVo"/>
+        where c.course_id is not null
+          and c.status = '1'
+          and t.terminal_id = #{terminalId}
+          and (c.end_time is null or c.end_time >= CURRENT_DATE)
+          and c.start_time &lt; CURRENT_DATE + 31
+        order by
+            case
+                when c.start_time &lt;= CURRENT_TIMESTAMP and (c.end_time is null or c.end_time >= CURRENT_TIMESTAMP) then 0
+                else 1
+            end,
+            c.start_time asc
+    </select>
+
+    <insert id="insertVCurrentCourse" parameterType="VCurrentCourse">
+        insert into v_current_course
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="terminalId != null">terminal_id,</if>
+            <if test="deviceName != null">device_name,</if>
+            <if test="roomId != null">room_id,</if>
+            <if test="roomName != null">room_name,</if>
+            <if test="courseId != null">course_id,</if>
+            <if test="courseName != null">course_name,</if>
+            <if test="startTime != null">start_time,</if>
+            <if test="endTime != null">end_time,</if>
+            <if test="teacherName != null">teacher_name,</if>
+            <if test="courseStatus != null">course_status,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="terminalId != null">#{terminalId},</if>
+            <if test="deviceName != null">#{deviceName},</if>
+            <if test="roomId != null">#{roomId},</if>
+            <if test="roomName != null">#{roomName},</if>
+            <if test="courseId != null">#{courseId},</if>
+            <if test="courseName != null">#{courseName},</if>
+            <if test="startTime != null">#{startTime},</if>
+            <if test="endTime != null">#{endTime},</if>
+            <if test="teacherName != null">#{teacherName},</if>
+            <if test="courseStatus != null">#{courseStatus},</if>
+         </trim>
+    </insert>
+
+    <update id="updateVCurrentCourse" parameterType="VCurrentCourse">
+        update v_current_course
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="deviceName != null">device_name = #{deviceName},</if>
+            <if test="roomId != null">room_id = #{roomId},</if>
+            <if test="roomName != null">room_name = #{roomName},</if>
+            <if test="courseId != null">course_id = #{courseId},</if>
+            <if test="courseName != null">course_name = #{courseName},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="teacherName != null">teacher_name = #{teacherName},</if>
+            <if test="courseStatus != null">course_status = #{courseStatus},</if>
+        </trim>
+        where terminal_id = #{terminalId}
+    </update>
+
+    <delete id="deleteVCurrentCourseByTerminalId" parameterType="Long">
+        delete from v_current_course where terminal_id = #{terminalId}
+    </delete>
+
+    <delete id="deleteVCurrentCourseByTerminalIds" parameterType="String">
+        delete from v_current_course where terminal_id in 
+        <foreach item="terminalId" collection="array" open="(" separator="," close=")">
+            #{terminalId}
+        </foreach>
+    </delete>
+</mapper>

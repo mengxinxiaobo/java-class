@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusReservationMapper">
+
+    <resultMap type="BusReservation" id="BusReservationResult">
+        <result property="reservationId" column="reservation_id" />
+        <result property="reserveTitle" column="reserve_title" />
+        <result property="reserveContent" column="reserve_content" />
+        <result property="reserveStartTime" column="reserve_start_time" />
+        <result property="reserveEndTime" column="reserve_end_time" />
+        <result property="applicant" column="applicant" />
+        <result property="targetType" column="target_type" />
+        <result property="targetTerminalId" column="target_terminal_id" />
+        <result property="status" column="status" />
+        <result property="isPushed" column="is_pushed" />
+        <result property="lastPushResult" column="last_push_result" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusReservationVo">
+        select rv.reservation_id, rv.reserve_title, rv.reserve_content, rv.reserve_start_time, rv.reserve_end_time,
+               rv.applicant, rv.target_type, rv.target_terminal_id, rv.status, rv.is_pushed, rv.last_push_result,
+               rv.dept_id, rv.create_by, rv.create_time, rv.update_by, rv.update_time, rv.remark
+        from bus_reservation rv
+    </sql>
+
+    <select id="selectBusReservationByReservationId" parameterType="Long" resultMap="BusReservationResult">
+        <include refid="selectBusReservationVo"/>
+        where reservation_id = #{reservationId}
+    </select>
+
+    <select id="selectBusReservationList" parameterType="BusReservation" resultMap="BusReservationResult">
+        <include refid="selectBusReservationVo"/>
+        <where>
+            <if test="reservationId != null"> and rv.reservation_id = #{reservationId}</if>
+            <if test="reserveTitle != null and reserveTitle != ''"> and rv.reserve_title like '%' || #{reserveTitle} || '%'</if>
+            <if test="applicant != null and applicant != ''"> and rv.applicant like '%' || #{applicant} || '%'</if>
+            <if test="targetType != null and targetType != ''"> and rv.target_type = #{targetType}</if>
+            <if test="targetTerminalId != null"> and rv.target_terminal_id = #{targetTerminalId}</if>
+            <if test="status != null and status != ''"> and rv.status = #{status}</if>
+            <if test="isPushed != null and isPushed != ''"> and rv.is_pushed = #{isPushed}</if>
+            ${params.dataScope}
+        </where>
+        order by reservation_id desc
+    </select>
+
+    <insert id="insertBusReservation" parameterType="BusReservation">
+        insert into bus_reservation
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="reservationId != null">reservation_id,</if>
+            <if test="reserveTitle != null and reserveTitle != ''">reserve_title,</if>
+            <if test="reserveContent != null">reserve_content,</if>
+            <if test="reserveStartTime != null and reserveStartTime != ''">reserve_start_time,</if>
+            <if test="reserveEndTime != null and reserveEndTime != ''">reserve_end_time,</if>
+            <if test="applicant != null and applicant != ''">applicant,</if>
+            <if test="targetType != null and targetType != ''">target_type,</if>
+            <if test="targetTerminalId != null">target_terminal_id,</if>
+            <if test="status != null and status != ''">status,</if>
+            <if test="isPushed != null and isPushed != ''">is_pushed,</if>
+            <if test="lastPushResult != null">last_push_result,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="reservationId != null">#{reservationId},</if>
+            <if test="reserveTitle != null and reserveTitle != ''">#{reserveTitle},</if>
+            <if test="reserveContent != null">#{reserveContent},</if>
+            <if test="reserveStartTime != null and reserveStartTime != ''">#{reserveStartTime},</if>
+            <if test="reserveEndTime != null and reserveEndTime != ''">#{reserveEndTime},</if>
+            <if test="applicant != null and applicant != ''">#{applicant},</if>
+            <if test="targetType != null and targetType != ''">#{targetType},</if>
+            <if test="targetTerminalId != null">#{targetTerminalId},</if>
+            <if test="status != null and status != ''">#{status},</if>
+            <if test="isPushed != null and isPushed != ''">#{isPushed},</if>
+            <if test="lastPushResult != null">#{lastPushResult},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+         </trim>
+    </insert>
+
+    <update id="updateBusReservation" parameterType="BusReservation">
+        update bus_reservation
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="reserveTitle != null and reserveTitle != ''">reserve_title = #{reserveTitle},</if>
+            <if test="reserveContent != null">reserve_content = #{reserveContent},</if>
+            <if test="reserveStartTime != null and reserveStartTime != ''">reserve_start_time = #{reserveStartTime},</if>
+            <if test="reserveEndTime != null and reserveEndTime != ''">reserve_end_time = #{reserveEndTime},</if>
+            <if test="applicant != null and applicant != ''">applicant = #{applicant},</if>
+            <if test="targetType != null and targetType != ''">target_type = #{targetType},</if>
+            <if test="targetTerminalId != null">target_terminal_id = #{targetTerminalId},</if>
+            <if test="targetTerminalId == null">target_terminal_id = null,</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="isPushed != null and isPushed != ''">is_pushed = #{isPushed},</if>
+            <if test="lastPushResult != null">last_push_result = #{lastPushResult},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where reservation_id = #{reservationId}
+    </update>
+
+    <update id="updatePushResult">
+        update bus_reservation
+        set is_pushed = #{isPushed},
+            update_time = #{pushTime},
+            last_push_result = #{lastPushResult}
+        where reservation_id = #{reservationId}
+    </update>
+
+    <delete id="deleteBusReservationByReservationId" parameterType="Long">
+        delete from bus_reservation where reservation_id = #{reservationId}
+    </delete>
+
+    <delete id="deleteBusReservationByReservationIds" parameterType="String">
+        delete from bus_reservation where reservation_id in
+        <foreach item="reservationId" collection="array" open="(" separator="," close=")">
+            #{reservationId}
+        </foreach>
+    </delete>
+
+    <select id="selectMaxReservationId" resultType="long">
+        select max(reservation_id) from bus_reservation
+    </select>
+
+    <select id="selectActiveReservationsForTerminal" resultType="map">
+        select reservation_id as "reservationId",
+               reserve_title as "reserveTitle",
+               reserve_content as "reserveContent",
+               reserve_start_time as "startTime",
+               reserve_end_time as "endTime",
+               applicant as "applicant"
+        from bus_reservation
+        where status = '0'
+          and (
+            dept_id is null
+            or dept_id = (select t.dept_id from bus_terminal t where t.terminal_id = #{terminalId})
+          )
+          and (target_type = '1' or (target_type = '2' and target_terminal_id = #{terminalId}))
+          and (reserve_end_time is null or reserve_end_time >= now())
+        order by reserve_start_time asc nulls last, reservation_id asc
+    </select>
+</mapper>

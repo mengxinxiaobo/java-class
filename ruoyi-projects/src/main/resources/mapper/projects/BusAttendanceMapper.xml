@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusAttendanceMapper">
+
+    <sql id="realSignStatus">
+        case
+            when a.sign_time is not null
+                and a.status in ('1', '2')
+                and (a.sign_source is not null or a.terminal_id is not null)
+            then a.status
+            else '0'
+        end
+    </sql>
+
+    <select id="selectSeatMapByCourseId" resultType="java.util.Map">
+        select
+            cs.student_id as "studentId",
+            cs.seat_number as "seatNumber",
+            cs.seat_row as "seatRow",
+            cs.seat_col as "seatCol",
+            cs.group_code as "groupCode",
+            cs.group_name as "groupName",
+            cs.teacher_id as "teacherId",
+            cs.teacher_name as "teacherName",
+            coalesce(nullif(s.student_name, ''), 'Student' || cast(cs.student_id as varchar)) as "studentName",
+            s.card_number as "studentNo",
+            <include refid="realSignStatus" /> as "status",
+            a.sign_time as "signTime",
+            a.terminal_id as "terminalId",
+            a.sign_source as "signSource"
+        from bus_course_student cs
+            left join bus_student s on cs.student_id = s.student_id
+            left join bus_attendance a on a.course_student_id = cs.course_student_id
+            left join bus_room r on r.room_id = cs.room_id
+        where cs.course_id = #{courseId}
+          <if test="roomId != null">and cs.room_id = #{roomId}</if>
+        order by
+            cs.seat_row asc nulls last,
+            cs.seat_col asc nulls last,
+            cs.seat_number asc nulls last,
+            s.student_name asc
+    </select>
+
+    <select id="selectCourseSignDetail" resultType="java.util.Map">
+        select
+            cs.student_id as "studentId",
+            coalesce(nullif(s.student_name, ''), 'Student' || cast(cs.student_id as varchar)) as "studentName",
+            s.card_number as "studentNo",
+            cs.seat_number as "seatNumber",
+            <include refid="realSignStatus" /> as "signStatus",
+            case
+                when <include refid="realSignStatus" /> = '1' then 'SIGNED'
+                when <include refid="realSignStatus" /> = '2' then 'LATE'
+                else 'ABSENT'
+            end as "signStatusName",
+            a.sign_time as "signTime"
+        from bus_course_student cs
+            left join bus_student s on cs.student_id = s.student_id
+            left join bus_attendance a on a.course_student_id = cs.course_student_id
+        where cs.course_id = #{courseId}
+        <choose>
+            <when test='status != null and status.equals("1")'>
+                and <include refid="realSignStatus" /> = '1'
+            </when>
+            <when test='status != null and status.equals("2")'>
+                and <include refid="realSignStatus" /> = '2'
+            </when>
+            <otherwise>
+                and <include refid="realSignStatus" /> = '0'
+            </otherwise>
+        </choose>
+        order by
+            cs.seat_row asc nulls last,
+            cs.seat_col asc nulls last,
+            cs.seat_number asc nulls last,
+            s.student_name asc
+    </select>
+
+    <select id="selectCourseSignSummary" resultType="java.util.Map">
+        select
+            count(cs.course_student_id) as "total",
+            sum(case when <include refid="realSignStatus" /> = '1' then 1 else 0 end) as "signed",
+            sum(case when <include refid="realSignStatus" /> = '2' then 1 else 0 end) as "late",
+            sum(case when <include refid="realSignStatus" /> = '0' then 1 else 0 end) as "absent"
+        from bus_course_student cs
+            left join bus_attendance a on a.course_student_id = cs.course_student_id
+        where cs.course_id = #{courseId}
+    </select>
+
+    <select id="selectCourseSignSummaryByRoom" resultType="java.util.Map">
+        select
+            count(cs.course_student_id) as "total",
+            coalesce(sum(case when <include refid="realSignStatus" /> = '1' then 1 else 0 end), 0) as "signed",
+            coalesce(sum(case when <include refid="realSignStatus" /> = '2' then 1 else 0 end), 0) as "late",
+            coalesce(sum(case when <include refid="realSignStatus" /> = '0' then 1 else 0 end), 0) as "absent"
+        from bus_course_student cs
+            left join bus_attendance a on a.course_student_id = cs.course_student_id
+        where cs.course_id = #{courseId}
+          <if test="roomId != null">and cs.room_id = #{roomId}</if>
+    </select>
+
+    <update id="updateAttendanceStatusByCourseAndSeat">
+        update bus_attendance a
+        set status = #{status},
+            sign_time = CURRENT_TIMESTAMP,
+            terminal_id = #{terminalId,jdbcType=BIGINT},
+            sign_source = #{signSource},
+            update_time = CURRENT_TIMESTAMP,
+            remark = 'terminal sign updated, terminalId=' || coalesce(cast(#{terminalId,jdbcType=BIGINT} as varchar), 'unknown')
+        from bus_course_student cs
+            left join bus_room r on r.room_id = cs.room_id
+        where a.course_student_id = cs.course_student_id
+          and cs.course_id = #{courseId}
+          <if test="roomId != null">and cs.room_id = #{roomId}</if>
+          and (
+              <if test="seatRow != null and seatCol != null">
+                  cs.seat_row is not null
+                  and cs.seat_col is not null
+                  and cs.seat_row = #{seatRow}
+                  and cs.seat_col = #{seatCol}
+              </if>
+              <if test="seatRow != null and seatCol != null and seatNumber != null and seatNumber != ''">
+                  or cs.seat_number = #{seatNumber}
+              </if>
+              <if test="(seatRow == null or seatCol == null) and seatNumber != null and seatNumber != ''">
+                  cs.seat_number = #{seatNumber}
+              </if>
+          )
+          and (a.sign_time is null or coalesce(a.status, '0') = '0')
+    </update>
+
+    <insert id="insertAttendanceFromCourseSeat">
+        insert into bus_attendance (
+            attendance_id,
+            course_student_id,
+            course_id,
+            student_id,
+            sign_time,
+            status,
+            seat_number,
+            terminal_id,
+            sign_source,
+            create_time,
+            update_time,
+            remark
+        )
+        select
+            coalesce((select max(attendance_id) from bus_attendance), 0) + row_number() over(order by cs.course_student_id),
+            cs.course_student_id,
+            cs.course_id,
+            cs.student_id,
+            CURRENT_TIMESTAMP,
+            #{status},
+            cs.seat_number,
+            #{terminalId,jdbcType=BIGINT},
+            #{signSource},
+            CURRENT_TIMESTAMP,
+            CURRENT_TIMESTAMP,
+            'terminal sign inserted, terminalId=' || coalesce(cast(#{terminalId,jdbcType=BIGINT} as varchar), 'unknown')
+        from bus_course_student cs
+            left join bus_room r on r.room_id = cs.room_id
+        where cs.course_id = #{courseId}
+          <if test="roomId != null">and cs.room_id = #{roomId}</if>
+          and (
+              <if test="seatRow != null and seatCol != null">
+                  cs.seat_row is not null
+                  and cs.seat_col is not null
+                  and cs.seat_row = #{seatRow}
+                  and cs.seat_col = #{seatCol}
+              </if>
+              <if test="seatRow != null and seatCol != null and seatNumber != null and seatNumber != ''">
+                  or cs.seat_number = #{seatNumber}
+              </if>
+              <if test="(seatRow == null or seatCol == null) and seatNumber != null and seatNumber != ''">
+                  cs.seat_number = #{seatNumber}
+              </if>
+          )
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+          )
+    </insert>
+
+    <insert id="insertMissingAttendanceFromCourseStudents">
+        insert into bus_attendance (
+            attendance_id,
+            course_student_id,
+            course_id,
+            student_id,
+            sign_time,
+            status,
+            seat_number,
+            create_time,
+            update_time,
+            remark
+        )
+        select
+            coalesce((select max(attendance_id) from bus_attendance), 0) + row_number() over(order by cs.course_student_id),
+            cs.course_student_id,
+            cs.course_id,
+            cs.student_id,
+            null,
+            '0',
+            cs.seat_number,
+            current_timestamp,
+            current_timestamp,
+            'auto init missing attendance status'
+        from bus_course_student cs
+        where cs.course_id = #{courseId}
+          and not exists (
+              select 1
+              from bus_attendance a
+              where a.course_student_id = cs.course_student_id
+          )
+    </insert>
+
+</mapper>

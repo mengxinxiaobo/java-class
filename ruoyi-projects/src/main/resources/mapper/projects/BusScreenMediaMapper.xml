@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusScreenMediaMapper">
+
+    <resultMap type="BusScreenMedia" id="BusScreenMediaResult">
+        <result property="mediaId" column="media_id" />
+        <result property="mediaType" column="media_type" />
+        <result property="mediaTitle" column="media_title" />
+        <result property="mediaUrl" column="media_url" />
+        <result property="targetType" column="target_type" />
+        <result property="targetTerminalId" column="target_terminal_id" />
+        <result property="sortNo" column="sort_no" />
+        <result property="status" column="status" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusScreenMediaVo">
+        select m.media_id, m.media_type, m.media_title, m.media_url, m.target_type, m.target_terminal_id,
+               m.sort_no, m.status, m.dept_id, m.create_by, m.create_time, m.update_by, m.update_time, m.remark
+        from bus_screen_media m
+    </sql>
+
+    <select id="selectBusScreenMediaByMediaId" parameterType="Long" resultMap="BusScreenMediaResult">
+        <include refid="selectBusScreenMediaVo" />
+        where media_id = #{mediaId}
+    </select>
+
+    <select id="selectBusScreenMediaList" parameterType="BusScreenMedia" resultMap="BusScreenMediaResult">
+        <include refid="selectBusScreenMediaVo" />
+        <where>
+            <if test="mediaId != null"> and m.media_id = #{mediaId}</if>
+            <if test="mediaType != null and mediaType != ''"> and upper(m.media_type) = upper(#{mediaType})</if>
+            <if test="mediaTitle != null and mediaTitle != ''"> and m.media_title like '%' || #{mediaTitle} || '%'</if>
+            <if test="targetType != null and targetType != ''"> and m.target_type = #{targetType}</if>
+            <if test="targetTerminalId != null"> and m.target_terminal_id = #{targetTerminalId}</if>
+            <if test="status != null and status != ''"> and m.status = #{status}</if>
+            ${params.dataScope}
+        </where>
+        order by coalesce(sort_no, 9999) asc, media_id desc
+    </select>
+
+    <select id="selectMaxMediaId" resultType="Long">
+        select max(media_id) from bus_screen_media
+    </select>
+
+    <insert id="insertBusScreenMedia" parameterType="BusScreenMedia">
+        insert into bus_screen_media
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="mediaId != null">media_id,</if>
+            <if test="mediaType != null and mediaType != ''">media_type,</if>
+            <if test="mediaTitle != null">media_title,</if>
+            <if test="mediaUrl != null and mediaUrl != ''">media_url,</if>
+            <if test="targetType != null and targetType != ''">target_type,</if>
+            <if test="targetTerminalId != null">target_terminal_id,</if>
+            <if test="sortNo != null">sort_no,</if>
+            <if test="status != null and status != ''">status,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="mediaId != null">#{mediaId},</if>
+            <if test="mediaType != null and mediaType != ''">#{mediaType},</if>
+            <if test="mediaTitle != null">#{mediaTitle},</if>
+            <if test="mediaUrl != null and mediaUrl != ''">#{mediaUrl},</if>
+            <if test="targetType != null and targetType != ''">#{targetType},</if>
+            <if test="targetTerminalId != null">#{targetTerminalId},</if>
+            <if test="sortNo != null">#{sortNo},</if>
+            <if test="status != null and status != ''">#{status},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusScreenMedia" parameterType="BusScreenMedia">
+        update bus_screen_media
+        <trim prefix="set" suffixOverrides=",">
+            <if test="mediaType != null and mediaType != ''">media_type = #{mediaType},</if>
+            <if test="mediaTitle != null">media_title = #{mediaTitle},</if>
+            <if test="mediaUrl != null">media_url = #{mediaUrl},</if>
+            <if test="targetType != null and targetType != ''">target_type = #{targetType},</if>
+            <if test="targetTerminalId != null">target_terminal_id = #{targetTerminalId},</if>
+            <if test="targetTerminalId == null">target_terminal_id = null,</if>
+            <if test="sortNo != null">sort_no = #{sortNo},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where media_id = #{mediaId}
+    </update>
+
+    <delete id="deleteBusScreenMediaByMediaId" parameterType="Long">
+        delete from bus_screen_media where media_id = #{mediaId}
+    </delete>
+
+    <delete id="deleteBusScreenMediaByMediaIds" parameterType="String">
+        delete from bus_screen_media where media_id in
+        <foreach item="mediaId" collection="array" open="(" separator="," close=")">
+            #{mediaId}
+        </foreach>
+    </delete>
+
+    <select id="selectActiveMediaForTerminal" resultType="map">
+        select media_id as "mediaId",
+               media_type as "mediaType",
+               media_title as "mediaTitle",
+               media_url as "mediaUrl",
+               target_type as "targetType",
+               target_terminal_id as "targetTerminalId",
+               sort_no as "sortNo"
+        from bus_screen_media
+        where coalesce(status, '0') = '0'
+          and upper(media_type) = upper(#{mediaType})
+          and (
+            dept_id is null
+            or dept_id = (select t.dept_id from bus_terminal t where t.terminal_id = #{terminalId})
+          )
+          and (
+            coalesce(target_type, '1') = '1'
+            or (coalesce(target_type, '1') = '2' and target_terminal_id = #{terminalId})
+          )
+        order by coalesce(sort_no, 9999) asc, media_id asc
+    </select>
+</mapper>

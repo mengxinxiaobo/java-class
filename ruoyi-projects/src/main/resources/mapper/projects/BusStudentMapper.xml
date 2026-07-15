@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusStudentMapper">
+
+    <resultMap type="BusStudent" id="BusStudentResult">
+        <id property="studentId" column="student_id" />
+        <result property="studentName" column="student_name" />
+        <result property="classId" column="class_id" />
+        <result property="phone" column="phone" />
+        <result property="cardNumber" column="card_number" />
+        <result property="faceFeature" column="face_feature" />
+        <result property="seatRow" column="seat_row" />
+        <result property="seatCol" column="seat_col" />
+        <result property="seatNumber" column="seat_number" />
+        <result property="groupId" column="group_id" />
+        <result property="groupCode" column="group_code" />
+        <result property="groupName" column="group_name" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusStudentVo">
+        select s.student_id, s.student_name, s.class_id, s.phone, s.card_number,
+               s.seat_row, s.seat_col, s.seat_number, s.group_id,
+               g.group_code, g.group_name,
+               s.dept_id, s.create_by, s.create_time, s.update_by, s.update_time, s.remark
+        from bus_student s
+            left join bus_class_group g on g.group_id = s.group_id
+    </sql>
+
+    <select id="selectBusStudentList" parameterType="BusStudent" resultMap="BusStudentResult">
+        <include refid="selectBusStudentVo"/>
+        <where>
+            <if test="studentName != null and studentName != ''">and s.student_name like '%' || #{studentName} || '%'</if>
+            <if test="classId != null">and s.class_id = #{classId}</if>
+            <if test="groupId != null">and s.group_id = #{groupId}</if>
+            <if test="groupCode != null and groupCode != ''">and trim(g.group_code) = trim(#{groupCode})</if>
+            <if test="cardNumber != null and cardNumber != ''">and s.card_number like '%' || #{cardNumber} || '%'</if>
+            <if test="phone != null and phone != ''">and s.phone = #{phone}</if>
+            <if test="deptId != null">and s.dept_id = #{deptId}</if>
+            ${params.dataScope}
+        </where>
+        order by s.class_id, s.student_id
+    </select>
+
+    <select id="selectBusStudentByStudentId" parameterType="Long" resultMap="BusStudentResult">
+        <include refid="selectBusStudentVo"/>
+        where s.student_id = #{studentId}
+    </select>
+
+    <insert id="insertBusStudent" parameterType="BusStudent" useGeneratedKeys="true" keyProperty="studentId" keyColumn="student_id">
+        insert into bus_student
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="studentId != null">student_id,</if>
+            student_name,
+            <if test="classId != null">class_id,</if>
+            <if test="phone != null">phone,</if>
+            <if test="cardNumber != null">card_number,</if>
+            <if test="faceFeature != null">face_feature,</if>
+            <if test="seatRow != null">seat_row,</if>
+            <if test="seatCol != null">seat_col,</if>
+            <if test="seatNumber != null">seat_number,</if>
+            <if test="groupId != null">group_id,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="studentId != null">#{studentId},</if>
+            #{studentName},
+            <if test="classId != null">#{classId},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="cardNumber != null">#{cardNumber},</if>
+            <if test="faceFeature != null">#{faceFeature},</if>
+            <if test="seatRow != null">#{seatRow},</if>
+            <if test="seatCol != null">#{seatCol},</if>
+            <if test="seatNumber != null">#{seatNumber},</if>
+            <if test="groupId != null">#{groupId},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusStudent" parameterType="BusStudent">
+        update bus_student
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="studentName != null and studentName != ''">student_name = #{studentName},</if>
+            <if test="classId != null">class_id = #{classId},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="cardNumber != null">card_number = #{cardNumber},</if>
+            <if test="faceFeature != null">face_feature = #{faceFeature},</if>
+            seat_row = #{seatRow},
+            seat_col = #{seatCol},
+            seat_number = #{seatNumber},
+            group_id = #{groupId},
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where student_id = #{studentId}
+    </update>
+
+    <delete id="deleteBusStudentByStudentId" parameterType="Long">
+        delete from bus_student where student_id = #{studentId}
+    </delete>
+
+    <delete id="deleteBusStudentByStudentIds" parameterType="String">
+        delete from bus_student where student_id in
+        <foreach item="studentId" collection="array" open="(" separator="," close=")">
+            #{studentId}
+        </foreach>
+    </delete>
+
+    <select id="selectGroupOptionsByClassId" parameterType="Long" resultType="java.util.Map">
+        select
+            g.group_id as "groupId",
+            g.group_code as "groupCode",
+            g.group_name as "groupName",
+            count(s.student_id) as "studentCount"
+        from bus_class_group g
+            left join bus_student s on s.group_id = g.group_id
+        where g.class_id = #{classId}
+        group by g.group_id, g.group_code, g.group_name, g.sort_no
+        order by g.sort_no nulls last, g.group_code
+    </select>
+
+    <select id="countStudentsByGroupId" resultType="int">
+        select count(1)
+        from bus_student
+        where group_id = #{groupId}
+    </select>
+</mapper>

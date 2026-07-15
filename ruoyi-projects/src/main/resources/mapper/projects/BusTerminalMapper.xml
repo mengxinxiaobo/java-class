@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusTerminalMapper">
+    
+    <resultMap type="BusTerminal" id="BusTerminalResult">
+        <result property="terminalId"    column="terminal_id"    />
+        <result property="macAddress"    column="mac_address"    />
+        <result property="ipAddress"    column="ip_address"    />
+        <result property="deviceName"    column="device_name"    />
+        <result property="roomId"    column="room_id"    />
+        <result property="roomName"    column="room_name"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="deptName"    column="dept_name"    />
+        <result property="status"    column="status"    />
+        <result property="currentAppVersionCode" column="current_app_version_code" />
+        <result property="currentAppVersionName" column="current_app_version_name" />
+        <result property="appVersionReportTime" column="app_version_report_time" />
+        <result property="screenBacklightEnabled" column="screen_backlight_enabled" />
+        <result property="screenReportTime" column="screen_report_time" />
+        <result property="screenResultCode" column="screen_result_code" />
+        <result property="screenResultMessage" column="screen_result_message" />
+        <result property="createTime"    column="create_time"    />
+        <result property="remark"    column="remark"    />
+    </resultMap>
+
+    <sql id="selectBusTerminalVo">
+        select t.terminal_id,
+               t.mac_address,
+               t.ip_address,
+               t.device_name,
+               t.room_id,
+               r.room_name as room_name,
+               t.dept_id,
+               d.dept_name as dept_name,
+               t.status,
+               t.current_app_version_code,
+               t.current_app_version_name,
+               t.app_version_report_time,
+               t.screen_backlight_enabled,
+               t.screen_report_time,
+               t.screen_result_code,
+               t.screen_result_message,
+               t.create_time,
+               t.remark
+        from bus_terminal t
+        left join bus_room r on t.room_id = r.room_id
+        left join sys_dept d on t.dept_id = d.dept_id
+    </sql>
+
+    <select id="selectBusTerminalList" parameterType="BusTerminal" resultMap="BusTerminalResult">
+        <include refid="selectBusTerminalVo"/>
+        <where>  
+            <if test="terminalId != null"> and t.terminal_id = #{terminalId}</if>
+            <if test="macAddress != null  and macAddress != ''"> and t.mac_address = #{macAddress}</if>
+            <if test="ipAddress != null  and ipAddress != ''"> and t.ip_address = #{ipAddress}</if>
+            <if test="deviceName != null  and deviceName != ''"> and t.device_name like '%' || #{deviceName} || '%'</if>
+            <if test="roomId != null"> and t.room_id = #{roomId}</if>
+            <if test="roomName != null  and roomName != ''"> and r.room_name like '%' || #{roomName} || '%'</if>
+            <if test="deptId != null"> and t.dept_id = #{deptId}</if>
+            <if test="status != null  and status != ''"> and t.status = #{status}</if>
+            ${params.dataScope}
+        </where>
+    </select>
+    
+    <select id="selectBusTerminalByTerminalId" parameterType="Long" resultMap="BusTerminalResult">
+        <include refid="selectBusTerminalVo"/>
+        where t.terminal_id = #{terminalId}
+    </select>
+
+    <select id="selectMaxTerminalId" resultType="Long">
+        select max(terminal_id) from bus_terminal
+    </select>
+
+    <insert id="insertBusTerminal" parameterType="BusTerminal">
+        insert into bus_terminal
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="terminalId != null">terminal_id,</if>
+            <if test="macAddress != null">mac_address,</if>
+            <if test="ipAddress != null">ip_address,</if>
+            <if test="deviceName != null">device_name,</if>
+            <if test="roomId != null">room_id,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="status != null">status,</if>
+            <if test="currentAppVersionCode != null">current_app_version_code,</if>
+            <if test="currentAppVersionName != null">current_app_version_name,</if>
+            <if test="appVersionReportTime != null">app_version_report_time,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="terminalId != null">#{terminalId},</if>
+            <if test="macAddress != null">#{macAddress},</if>
+            <if test="ipAddress != null">#{ipAddress},</if>
+            <if test="deviceName != null">#{deviceName},</if>
+            <if test="roomId != null">#{roomId},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="status != null">#{status},</if>
+            <if test="currentAppVersionCode != null">#{currentAppVersionCode},</if>
+            <if test="currentAppVersionName != null">#{currentAppVersionName},</if>
+            <if test="appVersionReportTime != null">#{appVersionReportTime},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+         </trim>
+    </insert>
+
+    <update id="updateBusTerminal" parameterType="BusTerminal">
+        update bus_terminal
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="terminalId != null and oldTerminalId != null and terminalId != oldTerminalId">terminal_id = #{terminalId},</if>
+            <if test="macAddress != null">mac_address = #{macAddress},</if>
+            <if test="ipAddress != null">ip_address = #{ipAddress},</if>
+            <if test="deviceName != null">device_name = #{deviceName},</if>
+            <if test="roomId != null">room_id = #{roomId},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="currentAppVersionCode != null">current_app_version_code = #{currentAppVersionCode},</if>
+            <if test="currentAppVersionName != null">current_app_version_name = #{currentAppVersionName},</if>
+            <if test="appVersionReportTime != null">app_version_report_time = #{appVersionReportTime},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where terminal_id =
+        <choose>
+            <when test="oldTerminalId != null">#{oldTerminalId}</when>
+            <otherwise>#{terminalId}</otherwise>
+        </choose>
+    </update>
+
+    <update id="updateAppVersionReport">
+        update bus_terminal
+        set current_app_version_code = #{versionCode},
+            current_app_version_name = #{versionName},
+            app_version_report_time = now()
+        where terminal_id = #{terminalId}
+    </update>
+
+    <update id="updateScreenBacklightReport">
+        update bus_terminal
+        set screen_backlight_enabled =
+                case when #{resultCode} = 0 then #{enabled} else screen_backlight_enabled end,
+            screen_report_time = now(),
+            screen_result_code = #{resultCode},
+            screen_result_message = #{message}
+        where terminal_id = #{terminalId}
+    </update>
+
+    <delete id="deleteBusTerminalByTerminalId" parameterType="Long">
+        delete from bus_terminal where terminal_id = #{terminalId}
+    </delete>
+
+    <delete id="deleteBusTerminalByTerminalIds" parameterType="String">
+        delete from bus_terminal where terminal_id in 
+        <foreach item="terminalId" collection="array" open="(" separator="," close=")">
+            #{terminalId}
+        </foreach>
+    </delete>
+</mapper>

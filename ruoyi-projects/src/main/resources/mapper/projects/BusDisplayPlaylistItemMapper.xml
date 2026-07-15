@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusDisplayPlaylistItemMapper">
+
+    <resultMap type="BusDisplayPlaylistItem" id="BusDisplayPlaylistItemResult">
+        <result property="itemId" column="item_id" />
+        <result property="playlistId" column="playlist_id" />
+        <result property="mediaId" column="media_id" />
+        <result property="sortNo" column="sort_no" />
+        <result property="durationSec" column="duration_sec" />
+        <result property="mediaName" column="media_name" />
+        <result property="mediaType" column="media_type" />
+        <result property="fileUrl" column="file_url" />
+        <result property="fileSize" column="file_size" />
+        <result property="sha256" column="sha256" />
+    </resultMap>
+
+    <select id="selectItemsByPlaylistId" resultMap="BusDisplayPlaylistItemResult">
+        select i.item_id, i.playlist_id, i.media_id, i.sort_no, i.duration_sec,
+               m.media_name, m.media_type, m.file_url, m.file_size, m.sha256
+        from bus_display_playlist_item i
+        left join bus_display_media m on i.media_id = m.media_id
+        where i.playlist_id = #{playlistId}
+        order by coalesce(i.sort_no, 9999), i.item_id
+    </select>
+
+    <select id="selectMaxItemId" resultType="Long">
+        select max(item_id) from bus_display_playlist_item
+    </select>
+
+    <insert id="insertBusDisplayPlaylistItem" parameterType="BusDisplayPlaylistItem">
+        insert into bus_display_playlist_item(item_id, playlist_id, media_id, sort_no, duration_sec)
+        values(#{itemId}, #{playlistId}, #{mediaId}, #{sortNo}, #{durationSec})
+    </insert>
+
+    <delete id="deleteItemsByPlaylistId">
+        delete from bus_display_playlist_item where playlist_id = #{playlistId}
+    </delete>
+</mapper>

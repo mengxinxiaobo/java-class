@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.external.mapper.CardSignMapper">
+
+    <!--
+        根据物理卡号查询卡主表。
+        status = '1' 表示启用，status = '0' 表示停用。
+    -->
+    <select id="selectCardByNumber" resultType="java.util.Map">
+        select
+            card_id as "cardId",
+            physical_code as "cardNumber",
+            status as "status"
+        from bus_card
+        where physical_code = #{cardNumber}
+        limit 1
+    </select>
+
+    <!--
+        查询有效的“卡-床铺”绑定关系。
+        room_id 对应 PX_ROOM.id，bed_type 对应 PX_STUDENT_CLASS.bed_type。
+    -->
+    <select id="selectActiveCardBedByNumber" resultType="java.util.Map">
+        select
+            rel_id as "relId",
+            card_id as "cardId",
+            card_number as "cardNumber",
+            room_id as "roomId",
+            bed_type as "bedType",
+            bind_status as "bindStatus"
+        from bus_card_bed_rel
+        where card_number = #{cardNumber}
+          and bind_status = '1'
+        limit 1
+    </select>
+
+    <!--
+        根据“当前班级 + 宿舍 + 床位”找到本期住在该床位的学员。
+        这里使用对方表 PX_STUDENT_CLASS，不再查询本地 bus_student。
+    -->
+    <select id="selectStudentByClassAndBed" resultType="java.util.Map">
+        select
+            sc.student_id as "studentId",
+            coalesce(nullif(s.student_name, ''), 'Student' || cast(sc.student_id as varchar)) as "studentName",
+            sc.class_id as "classId",
+            sc.room_id as "roomId",
+            sc.bed_type as "bedType",
+            sc.seat_number as "seatNumber",
+            s.dept_detail as "deptDetail",
+            s.job as "job"
+        from px_student_class sc
+            left join px_student s on s.id = sc.student_id
+        where sc.class_id = #{classId}
+          and sc.room_id = #{roomId}
+          and upper(sc.bed_type) = upper(#{bedType})
+          and coalesce(sc.deleted, 0) = 0
+          and coalesce(s.deleted, 0) = 0
+        limit 1
+    </select>
+
+    <!-- 查询某课程某学员的签到记录。 -->
+    <select id="selectAttendanceByCourseAndStudent" resultType="java.util.Map">
+        select
+            attendance_id as "attendanceId",
+            course_id as "courseId",
+            student_id as "studentId",
+            sign_time as "signTime",
+            status as "status",
+            seat_number as "seatNumber",
+            terminal_id as "terminalId",
+            sign_source as "signSource"
+        from bus_attendance
+        where course_id = #{courseId}
+          and class_id = #{classId}
+          and classroom_id = #{classroomId}
+          and student_id = #{studentId}
+        order by attendance_id desc
+        limit 1
+    </select>
+
+    <!--
+        已有未签到记录时，更新成刷卡签到。
+        已经签到过的记录不会被覆盖，避免重复刷卡改变首次签到时间。
+    -->
+    <update id="updateUnsignedAttendanceByCourseAndStudent">
+        update bus_attendance
+        set status = #{status},
+            sign_time = current_timestamp,
+            class_id = #{classId},
+            classroom_id = #{classroomId},
+            seat_number = #{seatNumber},
+            terminal_id = #{terminalId,jdbcType=BIGINT},
+            sign_source = #{signSource},
+            update_time = current_timestamp,
+            remark = #{remark}
+        where course_id = #{courseId}
+          and class_id = #{classId}
+          and classroom_id = #{classroomId}
+          and student_id = #{studentId}
+          and (sign_time is null or coalesce(status, '0') = '0')
+    </update>
+
+    <!--
+        没有签到记录时，直接插入签到记录。
+        当前表没有 card_number/class_id/classroom_id 字段，卡号与床铺信息先写入 remark。
+    -->
+    <insert id="insertAttendanceByCourseAndStudent">
+        insert into bus_attendance (
+            attendance_id,
+            course_id,
+            class_id,
+            classroom_id,
+            student_id,
+            sign_time,
+            status,
+            seat_number,
+            terminal_id,
+            sign_source,
+            create_time,
+            update_time,
+            remark
+        ) values (
+            coalesce((select max(attendance_id) from bus_attendance), 0) + 1,
+            #{courseId},
+            #{classId},
+            #{classroomId},
+            #{studentId},
+            current_timestamp,
+            #{status},
+            #{seatNumber},
+            #{terminalId,jdbcType=BIGINT},
+            #{signSource},
+            current_timestamp,
+            current_timestamp,
+            #{remark}
+        )
+    </insert>
+
+</mapper>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.external.mapper.ExternalAttendanceMapper">
+
+    <!-- 以 PX_STUDENT_CLASS 中的本期班级学员为应到名单，左连接本地签到结果。 -->
+    <!-- 应到名单由外部 studentInClassroom 接口提供；这里只读取本地签到结果。 -->
+    <select id="selectLatestAttendances" resultType="java.util.Map">
+        select
+            a.student_id as "studentId",
+            a.attendance_id as "attendanceId",
+            coalesce(a.status, '0') as "status",
+            <!-- 签到管理页显示最近一次修改时间：刷卡签到、管理员补签、状态修改都会更新它。 -->
+            coalesce(a.update_time, a.sign_time, a.create_time) as "signTime",
+            a.terminal_id as "terminalId",
+            a.sign_source as "signSource",
+            a.remark as "remark"
+        from bus_attendance a
+        where a.course_id = #{courseId}
+          and a.class_id = #{classId}
+          and a.classroom_id = #{classroomId}
+          and a.attendance_id = (
+              select max(a2.attendance_id)
+              from bus_attendance a2
+              where a2.course_id = a.course_id
+                and a2.class_id = a.class_id
+                and a2.classroom_id = a.classroom_id
+                and a2.student_id = a.student_id
+          )
+          <if test="studentIds != null and studentIds.size() > 0">
+              and a.student_id in
+              <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+                  #{studentId}
+              </foreach>
+          </if>
+    </select>
+
+    <!-- 卡、宿舍、床位只作为本地补充显示，不参与应到名单判断。 -->
+    <select id="selectLocalCardBedBindings" resultType="java.util.Map">
+        select
+            sc.student_id as "studentId",
+            sc.room_id as "dormRoomId",
+            sc.bed_type as "bedType",
+            rel.card_number as "cardNumber"
+        from px_student_class sc
+        left join bus_card_bed_rel rel on rel.room_id = sc.room_id
+            and upper(rel.bed_type) = upper(sc.bed_type)
+            and rel.bind_status = '1'
+        where sc.class_id = #{classId}
+          and coalesce(sc.deleted, 0) = 0
+          <if test="studentIds != null and studentIds.size() > 0">
+              and sc.student_id in
+              <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+                  #{studentId}
+              </foreach>
+          </if>
+    </select>
+
+    <select id="selectAttendance" resultType="java.util.Map">
+        select attendance_id as "attendanceId"
+        from bus_attendance
+        where student_id = #{studentId}
+          and course_id = #{courseId}
+          and class_id = #{classId}
+          and classroom_id = #{classroomId}
+        order by attendance_id desc
+        limit 1
+    </select>
+
+    <update id="updateAttendanceById">
+        update bus_attendance
+        set status = #{status},
+            sign_time = #{signTime,jdbcType=TIMESTAMP},
+            terminal_id = null,
+            sign_source = 'ADMIN_WEB',
+            update_time = current_timestamp,
+            remark = #{remark}
+        where attendance_id = #{attendanceId}
+    </update>
+
+    <!-- course_id/class_id/classroom_id 直接存对方系统的正式业务 ID。 -->
+    <insert id="insertManualAttendance">
+        insert into bus_attendance (
+            attendance_id, course_id, class_id, classroom_id,
+            student_id, sign_time, status, seat_number, terminal_id, sign_source,
+            create_time, update_time, remark
+        ) values (
+            coalesce((select max(attendance_id) from bus_attendance), 0) + 1,
+            #{courseId}, #{classId}, #{classroomId},
+            #{studentId}, #{signTime,jdbcType=TIMESTAMP}, #{status}, #{seatNumber}, null, 'ADMIN_WEB',
+            current_timestamp, current_timestamp, #{remark}
+        )
+    </insert>
+
+</mapper>

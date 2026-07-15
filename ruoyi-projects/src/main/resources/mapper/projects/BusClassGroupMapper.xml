@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusClassGroupMapper">
+
+    <resultMap type="BusClassGroup" id="BusClassGroupResult">
+        <id property="groupId" column="group_id" />
+        <result property="classId" column="class_id" />
+        <result property="groupCode" column="group_code" />
+        <result property="groupName" column="group_name" />
+        <result property="sortNo" column="sort_no" />
+        <result property="deptId" column="dept_id" />
+        <result property="studentCount" column="student_count" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusClassGroupVo">
+        select g.group_id, g.class_id, g.group_code, g.group_name, g.sort_no, g.dept_id,
+               g.create_by, g.create_time, g.update_by, g.update_time, g.remark,
+               (
+                   select count(1)
+                   from bus_student s
+                   where s.group_id = g.group_id
+               ) as student_count
+        from bus_class_group g
+    </sql>
+
+    <select id="selectBusClassGroupList" parameterType="BusClassGroup" resultMap="BusClassGroupResult">
+        <include refid="selectBusClassGroupVo"/>
+        <where>
+            <if test="classId != null">and g.class_id = #{classId}</if>
+            <if test="groupCode != null and groupCode != ''">and g.group_code like '%' || #{groupCode} || '%'</if>
+            <if test="groupName != null and groupName != ''">and g.group_name like '%' || #{groupName} || '%'</if>
+            <if test="deptId != null">and g.dept_id = #{deptId}</if>
+            ${params.dataScope}
+        </where>
+        order by g.sort_no nulls last, g.group_code
+    </select>
+
+    <select id="selectBusClassGroupByGroupId" parameterType="Long" resultMap="BusClassGroupResult">
+        <include refid="selectBusClassGroupVo"/>
+        where g.group_id = #{groupId}
+    </select>
+
+    <select id="selectBusClassGroupByClassAndCode" resultMap="BusClassGroupResult">
+        <include refid="selectBusClassGroupVo"/>
+        where g.class_id = #{classId}
+          and trim(g.group_code) = trim(#{groupCode})
+    </select>
+
+    <select id="selectLeastStudentClassGroupByClassId" parameterType="Long" resultMap="BusClassGroupResult">
+        <include refid="selectBusClassGroupVo"/>
+        where g.class_id = #{classId}
+        order by student_count asc, g.sort_no nulls last, g.group_code
+        limit 1
+    </select>
+
+    <select id="selectMaxGroupId" resultType="java.lang.Long">
+        select max(group_id) from bus_class_group
+    </select>
+
+    <insert id="insertBusClassGroup" parameterType="BusClassGroup">
+        insert into bus_class_group
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="groupId != null">group_id,</if>
+            class_id,
+            group_code,
+            group_name,
+            <if test="sortNo != null">sort_no,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="groupId != null">#{groupId},</if>
+            #{classId},
+            #{groupCode},
+            #{groupName},
+            <if test="sortNo != null">#{sortNo},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusClassGroup" parameterType="BusClassGroup">
+        update bus_class_group
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="groupName != null and groupName != ''">group_name = #{groupName},</if>
+            <if test="sortNo != null">sort_no = #{sortNo},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where group_id = #{groupId}
+    </update>
+
+    <delete id="deleteBusClassGroupByGroupId" parameterType="Long">
+        delete from bus_class_group where group_id = #{groupId}
+    </delete>
+
+    <delete id="deleteBusClassGroupByGroupIds" parameterType="String">
+        delete from bus_class_group where group_id in
+        <foreach item="groupId" collection="array" open="(" separator="," close=")">
+            #{groupId}
+        </foreach>
+    </delete>
+
+    <delete id="deleteBusClassGroupByClassId" parameterType="Long">
+        delete from bus_class_group where class_id = #{classId}
+    </delete>
+</mapper>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.external.mapper.ExternalTerminalPushMapper">
+
+    <select id="selectPxClassroomById" resultType="java.util.Map">
+        select
+            id as "id",
+            name as "name",
+            campus as "campus",
+            location_type as "outside",
+            category as "category",
+            capacity as "capacity",
+            row_count as "rowCount",
+            col_count as "colCount",
+            hide_rows as "hideRows",
+            hide_cols as "hideCols"
+        from px_classroom
+        where id = #{classroomId}
+          and coalesce(deleted, 0) = 0
+        limit 1
+    </select>
+
+    <select id="selectPxClassroomList" resultType="java.util.Map">
+        select
+            id as "roomId",
+            name as "roomName",
+            campus as "roomCode",
+            capacity as "capacity",
+            row_count as "rowCount",
+            col_count as "colCount",
+            hide_rows as "hideRows",
+            hide_cols as "hideCols"
+        from px_classroom
+        where coalesce(deleted, 0) = 0
+        order by id
+    </select>
+
+    <select id="selectAttendanceByCourseAndStudents" resultType="java.util.Map">
+        select
+            a.course_id as "courseId",
+            a.student_id as "studentId",
+            <!--
+                终端保留“未签到”和“迟到”：后台的已签到/请假/手动补签均显示为已签到。
+                真实状态仍完整保存在 bus_attendance，供签到管理页区分。
+            -->
+            case
+                when coalesce(a.status, '0') = '0' then '0'
+                when a.status = '2' then '2'
+                else '1'
+            end as "status",
+            a.sign_time as "signTime",
+            a.terminal_id as "terminalId",
+            a.sign_source as "signSource"
+        from bus_attendance a
+        where a.course_id = #{courseId}
+          and a.class_id = #{classId}
+          and a.classroom_id = #{classroomId}
+          <!-- 同一学员有历史记录时，只使用最新一条，规则与签到管理页完全一致。 -->
+          and a.attendance_id = (
+              select max(a2.attendance_id)
+              from bus_attendance a2
+              where a2.course_id = a.course_id
+                and a2.class_id = a.class_id
+                and a2.classroom_id = a.classroom_id
+                and a2.student_id = a.student_id
+          )
+          <if test="studentIds != null and studentIds.size() > 0">
+              and a.student_id in
+              <foreach item="studentId" collection="studentIds" open="(" separator="," close=")">
+                  #{studentId}
+              </foreach>
+          </if>
+    </select>
+</mapper>

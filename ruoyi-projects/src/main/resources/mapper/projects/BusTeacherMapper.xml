@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.projects.mapper.BusTeacherMapper">
+
+    <resultMap type="BusTeacher" id="BusTeacherResult">
+        <id property="teacherId" column="teacher_id" />
+        <result property="externalTeacherId" column="external_teacher_id" />
+        <result property="teacherName" column="teacher_name" />
+        <result property="title" column="title" />
+        <result property="phone" column="phone" />
+        <result property="deptId" column="dept_id" />
+        <result property="createBy" column="create_by" />
+        <result property="createTime" column="create_time" />
+        <result property="updateBy" column="update_by" />
+        <result property="updateTime" column="update_time" />
+        <result property="remark" column="remark" />
+    </resultMap>
+
+    <sql id="selectBusTeacherVo">
+        select teacher_id, external_teacher_id, teacher_name, title, phone, dept_id,
+               create_by, create_time, update_by, update_time, remark
+        from bus_teacher t
+    </sql>
+
+    <select id="selectBusTeacherList" parameterType="BusTeacher" resultMap="BusTeacherResult">
+        <include refid="selectBusTeacherVo"/>
+        <where>
+            <if test="teacherName != null and teacherName != ''">and t.teacher_name like '%' || #{teacherName} || '%'</if>
+            <if test="externalTeacherId != null">and t.external_teacher_id = #{externalTeacherId}</if>
+            <if test="title != null and title != ''">and t.title = #{title}</if>
+            <if test="phone != null and phone != ''">and t.phone = #{phone}</if>
+            <if test="deptId != null">and t.dept_id = #{deptId}</if>
+            ${params.dataScope}
+        </where>
+        order by t.teacher_id
+    </select>
+
+    <select id="selectBusTeacherByTeacherId" parameterType="Long" resultMap="BusTeacherResult">
+        <include refid="selectBusTeacherVo"/>
+        where t.teacher_id = #{teacherId}
+    </select>
+
+    <select id="selectBusTeacherByExternalTeacherId" parameterType="Long" resultMap="BusTeacherResult">
+        <include refid="selectBusTeacherVo"/>
+        where t.external_teacher_id = #{externalTeacherId}
+    </select>
+
+    <insert id="insertBusTeacher" parameterType="BusTeacher">
+        insert into bus_teacher
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="teacherId != null">teacher_id,</if>
+            <if test="externalTeacherId != null">external_teacher_id,</if>
+            teacher_name,
+            <if test="title != null">title,</if>
+            <if test="phone != null">phone,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="teacherId != null">#{teacherId},</if>
+            <if test="externalTeacherId != null">#{externalTeacherId},</if>
+            #{teacherName},
+            <if test="title != null">#{title},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+        </trim>
+    </insert>
+
+    <update id="updateBusTeacher" parameterType="BusTeacher">
+        update bus_teacher
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="externalTeacherId != null">external_teacher_id = #{externalTeacherId},</if>
+            <if test="teacherName != null and teacherName != ''">teacher_name = #{teacherName},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where teacher_id = #{teacherId}
+    </update>
+
+    <select id="countCourseRefByTeacherId" parameterType="Long" resultType="int">
+        select count(1)
+        from bus_course
+        where teacher_id = #{teacherId}
+    </select>
+
+    <select id="countCourseStudentRefByTeacherId" parameterType="Long" resultType="int">
+        select count(1)
+        from bus_course_student
+        where teacher_id = #{teacherId}
+    </select>
+
+    <select id="countGroupRoomConfigRefByTeacherId" parameterType="Long" resultType="int">
+        select count(1)
+        from bus_course_group_room
+        where teacher_id = #{teacherId}
+    </select>
+
+    <delete id="deleteBusTeacherByTeacherId" parameterType="Long">
+        delete from bus_teacher where teacher_id = #{teacherId}
+    </delete>
+
+    <delete id="deleteBusTeacherByTeacherIds" parameterType="String">
+        delete from bus_teacher where teacher_id in
+        <foreach item="teacherId" collection="array" open="(" separator="," close=")">
+            #{teacherId}
+        </foreach>
+    </delete>
+</mapper>
